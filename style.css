@@ -256,12 +256,12 @@ input, select, textarea { font: inherit; }
 .adjust button { width: 44px; height: 40px; border: 0; border-radius: 999px; background: var(--w-soft); color: var(--w-text); font-size: 13px; font-weight: 700; }
 .adjust b { min-width: 48px; text-align: center; font-family: var(--head); font-size: 20px; }
 .rest-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.rest-grid { padding: 2px; }
+.rest-grid { padding: 5px; gap: 12px; }
 /* One box per person, in their colour. Full with a green edge = ready.
    Tap: it empties and fills up again over the rest time. The text is drawn
    twice (on the pale track and on the solid fill) so it reads on both. */
-.rbox { position: relative; height: 64px; border-radius: 16px; overflow: hidden; outline: 3px solid transparent; outline-offset: 2px; transition: outline-color .2s; }
-.rbox.ready { outline-color: var(--green); }
+.rbox { position: relative; height: 64px; border-radius: 16px; overflow: hidden; transition: box-shadow .2s; }
+.rbox.ready { box-shadow: 0 0 0 5px #22D35A; }   /* fresh green edge, right against the box */
 .rbox .track, .rbox .fill { position: absolute; inset: 0; display: flex; align-items: center; padding: 0 56px 0 16px; pointer-events: none; }
 .rbox .fill { clip-path: inset(0 100% 0 0); color: #fff; }
 .rbox .t { font-family: var(--head); font-weight: 700; font-size: 30px; line-height: 1; font-variant-numeric: tabular-nums; }
@@ -271,6 +271,9 @@ input, select, textarea { font: inherit; }
 .rbox .main { position: absolute; inset: 0; width: 100%; border: 0; background: transparent; padding: 0; }
 .rbox .clock { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); width: 40px; height: 40px; border: 0; border-radius: 999px; background: rgba(255,255,255,.9); color: var(--w-text); display: flex; align-items: center; justify-content: center; }
 .rbox .clock svg { pointer-events: none; }
+/* After tapping a running timer: Reset / Cancel rest, for 3 seconds. */
+.rbox .ask { position: absolute; inset: 0; z-index: 2; display: flex; gap: 6px; padding: 8px; background: rgba(17,18,20,.55); }
+.rbox .ask button { flex: 1; border: 0; border-radius: 10px; background: #fff; color: var(--w-text); font-size: 15px; font-weight: 700; }
 .foot-btns { display: flex; gap: 10px; padding: 10px 20px calc(env(safe-area-inset-bottom) + 20px); }
 .foot-btns .btn { flex: 1; height: 54px; font-size: 16px; }
 .foot-btns .round { width: 54px; height: 54px; border-radius: 16px; }

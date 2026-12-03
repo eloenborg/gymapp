@@ -4,7 +4,8 @@
 // green edge. Tap it after a set: it empties and fills up again over the
 // rest time (1:00 by default, changed in 15-second steps with the clock
 // button and kept per device), counting down. When it is full again it gets
-// the green edge, vibrates and beeps. Tapping a running timer starts it over.
+// the green edge, vibrates and beeps. Tapping a running timer asks, for 3
+// seconds, whether to reset it or cancel the rest (so a stray tap does nothing).
 // The boxes update themselves; the screen is not redrawn.
 
 import * as gym from './gym.js';
@@ -14,6 +15,7 @@ const KEY = 'gymapp.rest';
 const ends = new Map();       // personId -> end time (ms)
 const rang = new Set();       // personIds whose finish has already beeped
 let adjusting = null;         // personId whose rest time is being changed
+const asking = new Map();     // personId -> timeout hiding its Reset / Cancel buttons
 let timer = null;
 
 function durations() {
@@ -41,7 +43,7 @@ function parts(p) {
     cls: `rbox s${gym.slot(p.id)} ${s.run ? 'run' : 'ready'}`,
     time,
     clip: `inset(0 ${100 - s.pct}% 0 0)`,
-    label: s.run ? `${p.name} resting, ${time} left. Tap to start over` : `${p.name} is ready. Tap to start ${time} rest`,
+    label: s.run ? `${p.name} resting, ${time} left. Tap to reset or cancel` : `${p.name} is ready. Tap to start ${time} rest`,
   };
 }
 
@@ -115,13 +117,46 @@ function alarm() {
 
 // ---------------------------------------------------------------- actions
 
+function start(pid) {
+  unlockAudio();
+  ends.set(pid, Date.now() + dur(pid) * 1000);
+  rang.delete(pid);
+  startTicking();
+  tick();
+}
+
+// Shows Reset / Cancel rest over the box for 3 seconds.
+function ask(pid) {
+  const box = document.getElementById('rest-' + pid);
+  if (!box) return;
+  hideAsk(pid);
+  const name = esc(gym.personName(pid));
+  box.insertAdjacentHTML('beforeend', `<div class="ask">
+    <button data-act="rest-reset" data-id="${pid}" aria-label="Reset ${name} rest timer">Reset</button>
+    <button data-act="rest-cancel" data-id="${pid}" aria-label="Cancel ${name} rest">Cancel</button></div>`);
+  asking.set(pid, setTimeout(() => hideAsk(pid), 3000));
+}
+
+function hideAsk(pid) {
+  clearTimeout(asking.get(pid));
+  asking.delete(pid);
+  const el = document.querySelector('#rest-' + CSS.escape(pid) + ' .ask');
+  if (el) el.remove();
+}
+
 export const actions = {
   'rest-main'(el) {
     const pid = el.dataset.id;
-    unlockAudio();
-    ends.set(pid, Date.now() + dur(pid) * 1000);
-    rang.delete(pid);
-    startTicking();
+    if (state(pid).run) { ask(pid); return false; }
+    start(pid);
+    return false;
+  },
+  'rest-reset'(el) { hideAsk(el.dataset.id); start(el.dataset.id); return false; },
+  'rest-cancel'(el) {
+    const pid = el.dataset.id;
+    hideAsk(pid);
+    ends.delete(pid);
+    rang.add(pid);
     tick();
     return false;
   },

@@ -56,11 +56,14 @@ export function pendingCount() { return outbox.size; }
 
 // Saves a whole item (a new one, or a changed copy of an existing one).
 // Returns the saved item.
-export function put(item) {
+// opts.asDefault: a starting copy (e.g. a machine from the catalogue, which
+// every device makes with the same id). It is dated as old as possible, so
+// any real version, on this device or on Drive, always wins over it.
+export function put(item, opts = {}) {
   if (!item || !item.id || !item.kind) throw new Error('put() needs an item with an id and a kind');
   const prev = items.get(item.id);
   const now = Date.now();
-  const updatedAt = prev && prev.updatedAt >= now ? prev.updatedAt + 1 : now;
+  const updatedAt = opts.asDefault && !prev ? 1 : prev && prev.updatedAt >= now ? prev.updatedAt + 1 : now;
   const saved = { ...item, updatedAt };
   if (!prev) saved.createdAt = saved.createdAt || now;
   delete saved.rev;

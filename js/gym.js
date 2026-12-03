@@ -188,7 +188,10 @@ export function nextProgram() {
 // ---------------------------------------------------------------- the catalogue
 
 // Machine ids made from the catalogue are fixed ('m-3016'), so adding the
-// catalogue twice, or on two phones at once, never makes copies.
+// catalogue twice, or on two phones at once, never makes copies. They are
+// saved as starting copies (put asDefault), so a phone that adds the
+// catalogue before it has synced can never wipe the photos another device
+// linked: the version on Drive always wins.
 export const catalogItemId = (catalogId) => 'm-' + String(catalogId).toLowerCase().replace(/[^a-z0-9]+/g, '-');
 
 export function addCatalog(list) {
@@ -199,7 +202,7 @@ export function addCatalog(list) {
     data.put({
       id, kind: 'machine', catalogId: c.id, code: /^\d/.test(c.id) ? c.id : '', name: c.name, category: c.category,
       brand: c.brand || '', note: c.note || '', howTo: c.howTo || '', credit: c.credit || '', photoFile: c.photoFile || '', photo: '',
-    });
+    }, { asDefault: true });
     added++;
   }
   return added;

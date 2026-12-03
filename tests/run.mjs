@@ -249,6 +249,27 @@ await check('gym: adding the catalogue twice makes no copies', async () => {
   must(data.get(gym.catalogItemId('3016')).name === catalog.find((m) => m.id === '3016').name, 'fixed ids');
 });
 
+await check('gym: adding the catalogue on a second phone never wipes photos linked on the first', async () => {
+  const { gw, app } = freshGateway();
+  globalThis.fetch = fetchThrough(gw);
+  // Phone A: catalogue, photo linked, synced to Drive.
+  await freshModel();
+  data.setGatewayConfig({ url: GW, key: app });
+  data.patch(gym.catalogItemId('3016'), { photo: 'drive-photo-1' });
+  await data.syncNow();
+  must(gw.workspace().items[gym.catalogItemId('3016')].photo === 'drive-photo-1', 'A linked the photo on Drive');
+  // Phone B: adds the catalogue before it has synced, then connects.
+  data._reset();
+  data.setGatewayConfig({ url: '', key: '' });
+  await data.loadData();
+  gym.addCatalog(catalog);
+  data.setGatewayConfig({ url: GW, key: app });
+  await data.syncNow();
+  await data.syncNow();
+  must(gw.workspace().items[gym.catalogItemId('3016')].photo === 'drive-photo-1', 'Drive must keep the photo');
+  must(data.get(gym.catalogItemId('3016')).photo === 'drive-photo-1', 'phone B must get the photo');
+});
+
 await check('gym: a program workout logs set dots per person and remembers weights for next time', async () => {
   const { a, b } = await freshModel();
   const m1 = gym.catalogItemId('3016'), m2 = gym.catalogItemId('3020');

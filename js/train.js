@@ -17,9 +17,12 @@ const drafts = new Map();    // live: 'sessionId|machineId' -> { w: {pid}, r: {p
 const current = () => (location.hash.match(/^#(?:workout|live)\/(.+)$/) || [])[1];
 const pctx = (pid) => 'c' + gym.slot(pid);
 
+// Tapping the photo opens the how-to video; a machine without one (e.g. one
+// just added at the gym) opens its sheet instead, to name it or add a photo.
 function howTo(m) {
   const href = safeHref(m && m.howTo);
-  return href ? `href="${esc(href)}" target="_blank" rel="noopener" aria-label="How to use ${esc(m.name)} (opens the how-to page)"` : 'aria-hidden="true"';
+  if (href) return `href="${esc(href)}" target="_blank" rel="noopener" aria-label="How to use ${esc(m.name)} (opens the how-to page)"`;
+  return m && m.id ? `href="#" data-act="machine" data-id="${esc(m.id)}" aria-label="Edit ${esc(m.name)}: name, photo, how-to link"` : 'aria-hidden="true"';
 }
 
 function missing() {
@@ -178,6 +181,16 @@ function liveScreen(id) {
   </div>`;
 }
 
+// Scrolls the current machine to just below the sticky header, so its
+// name and photo are in view.
+function showCurrent() {
+  const sec = document.querySelector('section[aria-label="Current machine"]');
+  const head = document.querySelector('.train-head');
+  if (!sec) return;
+  const top = sec.getBoundingClientRect().top + window.scrollY - (head ? head.offsetHeight : 0);
+  window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+}
+
 // ---------------------------------------------------------------- set editing (live)
 
 function editSet(mid, n) {
@@ -264,7 +277,7 @@ export const actions = {
       const s = data.get(id);
       const list = (s.machines || []).filter((x) => x !== mid);
       data.patch(id, { machines: [...list, mid] });
-      setTimeout(() => window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' }), 80);
+      setTimeout(showCurrent, 80);
     });
     return false;
   },
@@ -275,6 +288,7 @@ export const actions = {
     const list = [...(s.machines || [])];
     const [mid] = list.splice(Number(el.dataset.i), 1);
     data.patch(s.id, { machines: [...list, mid] });
+    setTimeout(showCurrent, 80);
   },
   finish() {
     const s = data.get(current());

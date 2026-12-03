@@ -86,22 +86,32 @@ async function importPhotos(files) {
     (failed ? ` ${failed} failed; try those again.` : '') + (unknown ? ` ${unknown} files didn't match a machine name and were skipped.` : ''));
 }
 
+let lastVersionCheck = 0;
+
+function wire(root) {
+  const gn = root.querySelector('#gym-name');
+  gn.addEventListener('change', () => data.put({ ...gym.settings(), id: 'settings', kind: 'settings', gymName: gn.value.trim() }));
+  root.querySelector('#photo-files').addEventListener('change', (ev) => {
+    const files = [...ev.target.files];
+    ev.target.value = '';
+    if (files.length) importPhotos(files);
+  });
+}
+
 const settings = {
   screens: {
     settings: {
       render: settingsScreen,
       after(root) {
         drawSync();
+        // Settings redraws with every data change; ask the web for the
+        // version at most once a minute.
+        if (Date.now() - lastVersionCheck < 60e3) return wire(root);
+        lastVersionCheck = Date.now();
         onlineBuild().then((n) => {
           if (n && n > BUILD && $('#version')) $('#version').textContent = `Version ${BUILD}. Version ${n} is online: tap Force update.`;
         });
-        const gn = root.querySelector('#gym-name');
-        gn.addEventListener('change', () => data.put({ ...gym.settings(), id: 'settings', kind: 'settings', gymName: gn.value.trim() }));
-        root.querySelector('#photo-files').addEventListener('change', (ev) => {
-          const files = [...ev.target.files];
-          ev.target.value = '';
-          if (files.length) importPhotos(files);
-        });
+        wire(root);
       },
     },
   },

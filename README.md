@@ -13,7 +13,7 @@ A phone app for two people training together, often with a personal trainer.
 - **Train**: shows the next program with a Start button, a "Live session with trainer" button, and your programs.
 - **Today's training**: a white page with one large machine photo per exercise. Both people's weights and set dots sit on the photo. Tap a weight to change it, tap a dot when a set is done, and tap the photo for the machine's how-to video.
 - **Live session with trainer**: build the workout as you go. Pick the next machine from a photo grid, then save each set with weight and reps for both of you. It shows what you did last time on that machine. Save the session as a program with the bookmark button.
-- **Rest timers**: one per person at the bottom of both training screens. 1:00 by default, changed in 15-second steps. When time's up it turns green, vibrates and beeps.
+- **Rest timers**: one box per person, in their colour, at the bottom of both training screens. Full with a green edge means ready. Tap it after a set: it empties and fills up again while it counts down, then gets the green edge back, vibrates and beeps. 1:00 by default; the clock button changes it in 15-second steps.
 - **Log**: past sessions by date, and each person's weights per machine over time.
 - **Machines**: a searchable photo archive of every machine and exercise, filtered by category. Add your own with the camera button.
 - **Program builder**: name, who made it (one of you or the trainer), and the machines in order (drag to reorder).

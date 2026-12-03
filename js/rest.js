@@ -1,16 +1,18 @@
 // Rest timers, one per person, at the bottom of both training screens.
 //
-// Tap "Start rest" after a set: it counts down (1:00 by default, changed in
-// 15-second steps with the clock button and kept per device), then turns
-// green with "Go!", vibrates and beeps. Tap a running timer to stop it, a
-// green one to clear it. The clock updates itself; the screen is not redrawn.
+// One box per person in their colour. Ready (the default): full, with a
+// green edge. Tap it after a set: it empties and fills up again over the
+// rest time (1:00 by default, changed in 15-second steps with the clock
+// button and kept per device), counting down. When it is full again it gets
+// the green edge, vibrates and beeps. Tapping a running timer starts it over.
+// The boxes update themselves; the screen is not redrawn.
 
 import * as gym from './gym.js';
 import { esc, icon } from './ui.js';
 
 const KEY = 'gymapp.rest';
 const ends = new Map();       // personId -> end time (ms)
-const rang = new Set();       // personIds whose "Go!" has already beeped
+const rang = new Set();       // personIds whose finish has already beeped
 let adjusting = null;         // personId whose rest time is being changed
 let timer = null;
 
@@ -27,21 +29,19 @@ const mmss = (s) => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
 
 function state(pid) {
   const end = ends.get(pid);
-  if (end == null) return { mode: 'ready', left: 0, pct: 0 };
-  const left = Math.ceil((end - Date.now()) / 1000);
-  if (left > 0) return { mode: 'run', left, pct: Math.max(0, Math.min(100, (1 - (end - Date.now()) / (dur(pid) * 1000)) * 100)) };
-  return { mode: 'go', left: 0, pct: 0 };
+  const left = end == null ? 0 : Math.ceil((end - Date.now()) / 1000);
+  if (left > 0) return { run: true, left, pct: Math.max(0, Math.min(100, (1 - (end - Date.now()) / (dur(pid) * 1000)) * 100)) };
+  return { run: false, left: 0, pct: 100 };
 }
 
-function boxParts(p) {
+function parts(p) {
   const s = state(p.id);
+  const time = mmss(s.run ? s.left : dur(p.id));
   return {
-    cls: 'rbox' + (s.mode === 'go' ? ' go' : ''),
-    line: s.mode === 'ready' ? `${p.name} · rest ${mmss(dur(p.id))}` : s.mode === 'run' ? `${p.name} · resting` : `${p.name} · rested`,
-    big: s.mode === 'ready' ? 'Start rest' : s.mode === 'run' ? mmss(s.left) : 'Go!',
-    bigCls: 'big' + (s.mode === 'ready' ? ' small' : ''),
-    pct: s.pct,
-    label: s.mode === 'ready' ? `Start ${p.name} rest timer, ${mmss(dur(p.id))}` : s.mode === 'run' ? `Stop ${p.name} rest timer, ${mmss(s.left)} left` : `${p.name} is ready for the next set. Tap to clear`,
+    cls: `rbox s${gym.slot(p.id)} ${s.run ? 'run' : 'ready'}`,
+    time,
+    clip: `inset(0 ${100 - s.pct}% 0 0)`,
+    label: s.run ? `${p.name} resting, ${time} left. Tap to start over` : `${p.name} is ready. Tap to start ${time} rest`,
   };
 }
 
@@ -56,13 +56,12 @@ export function render() {
       <button data-act="rest-dur" data-d="15" aria-label="15 seconds longer">+15</button></div>`;
   }
   h += `<div class="rest-grid">` + ppl.map((p) => {
-    const b = boxParts(p);
-    const c = 'c' + gym.slot(p.id);
+    const b = parts(p);
     return `<div class="${b.cls}" id="rest-${p.id}">
-      <button class="main" data-act="rest-main" data-id="${p.id}" aria-label="${esc(b.label)}">
-        <span class="ln ${c}">${esc(b.line)}</span><span class="${b.bigCls}">${esc(b.big)}</span></button>
-      <button class="clock" data-act="rest-adjust" data-id="${p.id}" aria-label="Change ${esc(p.name)} rest time, now ${mmss(dur(p.id))}">${icon('clock', 20, 2.2)}</button>
-      <span class="bar ${c}" style="width:${b.pct}%"></span></div>`;
+      <span class="track"><span class="t">${b.time}</span></span>
+      <span class="fill" style="clip-path:${b.clip}"><span class="t">${b.time}</span></span>
+      <button class="main" data-act="rest-main" data-id="${p.id}" aria-label="${esc(b.label)}"></button>
+      <button class="clock" data-act="rest-adjust" data-id="${p.id}" aria-label="Change ${esc(p.name)} rest time, now ${mmss(dur(p.id))}">${icon('clock', 20, 2.2)}</button></div>`;
   }).join('') + `</div></div>`;
   return h;
 }
@@ -71,19 +70,16 @@ export function render() {
 function tick() {
   let running = false;
   for (const p of gym.pair()) {
-    const el = document.getElementById('rest-' + p.id);
     const s = state(p.id);
-    if (s.mode === 'run') running = true;
-    if (s.mode === 'go' && !rang.has(p.id)) { rang.add(p.id); alarm(); }
+    if (s.run) running = true;
+    else if (ends.has(p.id) && !rang.has(p.id)) { rang.add(p.id); alarm(); }
+    const el = document.getElementById('rest-' + p.id);
     if (!el) continue;
-    const b = boxParts(p);
+    const b = parts(p);
     el.className = b.cls;
-    el.querySelector('.ln').textContent = b.line;
-    const big = el.querySelector('.main > span:last-child');
-    big.textContent = b.big;
-    big.className = b.bigCls;
+    for (const t of el.querySelectorAll('.t')) t.textContent = b.time;
+    el.querySelector('.fill').style.clipPath = b.clip;
     el.querySelector('.main').setAttribute('aria-label', b.label);
-    el.querySelector('.bar').style.width = b.pct + '%';
   }
   if (!running) { clearInterval(timer); timer = null; }
 }
@@ -122,9 +118,10 @@ function alarm() {
 export const actions = {
   'rest-main'(el) {
     const pid = el.dataset.id;
-    const s = state(pid);
-    if (s.mode === 'ready') { unlockAudio(); ends.set(pid, Date.now() + dur(pid) * 1000); rang.delete(pid); startTicking(); }
-    else ends.delete(pid);
+    unlockAudio();
+    ends.set(pid, Date.now() + dur(pid) * 1000);
+    rang.delete(pid);
+    startTicking();
     tick();
     return false;
   },
@@ -139,5 +136,5 @@ export const actions = {
 
 // After a redraw, keep the clocks moving.
 export function after() {
-  for (const p of gym.pair()) if (state(p.id).mode === 'run') startTicking();
+  for (const p of gym.pair()) if (state(p.id).run) startTicking();
 }

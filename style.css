@@ -180,6 +180,8 @@ input, select, textarea { font: inherit; }
 
 /* one machine in today's training */
 .ex { position: relative; height: min(380px, 97vw); background: #fff; overflow: hidden; }
+/* a soft band between machines; the photos still fade into it */
+.ex + .ex { border-top: 10px solid var(--w-soft); }
 .ex .photo-link { position: absolute; inset: 0; display: block; }
 .ex .photo-link .ph { position: absolute; left: 0; right: 0; top: 10px; bottom: -10px; background: transparent; }
 .ex .photo-link .ph img { object-position: center 55%; }
@@ -254,18 +256,21 @@ input, select, textarea { font: inherit; }
 .adjust button { width: 44px; height: 40px; border: 0; border-radius: 999px; background: var(--w-soft); color: var(--w-text); font-size: 13px; font-weight: 700; }
 .adjust b { min-width: 48px; text-align: center; font-family: var(--head); font-size: 20px; }
 .rest-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.rbox { position: relative; display: flex; align-items: stretch; border-radius: 16px; overflow: hidden; background: var(--w-soft); color: var(--w-text); }
-.rbox.go { background: var(--green); color: #fff; }
-.rbox .main { flex: 1; min-width: 0; height: 64px; padding: 0 0 0 12px; border: 0; background: transparent; color: inherit; text-align: left; display: flex; flex-direction: column; justify-content: center; gap: 3px; }
-.rbox .main > * { pointer-events: none; }
-.rbox .ln { font-size: 12px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.rbox.go .ln { color: #fff !important; }
-.rbox .big { font-family: var(--head); font-weight: 700; line-height: 1; font-size: 28px; }
-.rbox .big.small { font-size: 18px; }
-.rbox .clock { width: 44px; height: 64px; border: 0; background: transparent; color: inherit; display: flex; align-items: center; justify-content: center; }
+.rest-grid { padding: 2px; }
+/* One box per person, in their colour. Full with a green edge = ready.
+   Tap: it empties and fills up again over the rest time. The text is drawn
+   twice (on the pale track and on the solid fill) so it reads on both. */
+.rbox { position: relative; height: 64px; border-radius: 16px; overflow: hidden; outline: 3px solid transparent; outline-offset: 2px; transition: outline-color .2s; }
+.rbox.ready { outline-color: var(--green); }
+.rbox .track, .rbox .fill { position: absolute; inset: 0; display: flex; align-items: center; padding: 0 56px 0 16px; pointer-events: none; }
+.rbox .fill { clip-path: inset(0 100% 0 0); color: #fff; }
+.rbox .t { font-family: var(--head); font-weight: 700; font-size: 30px; line-height: 1; font-variant-numeric: tabular-nums; }
+.rbox.s1 .track { background: #DCE5FB; color: var(--p1); } .rbox.s1 .fill { background: var(--p1); }
+.rbox.s2 .track { background: #F8DFD3; color: var(--p2); } .rbox.s2 .fill { background: var(--p2); }
+.rbox.s0 .track { background: #E5E7EB; color: var(--p0); } .rbox.s0 .fill { background: var(--p0); }
+.rbox .main { position: absolute; inset: 0; width: 100%; border: 0; background: transparent; padding: 0; }
+.rbox .clock { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); width: 40px; height: 40px; border: 0; border-radius: 999px; background: rgba(255,255,255,.9); color: var(--w-text); display: flex; align-items: center; justify-content: center; }
 .rbox .clock svg { pointer-events: none; }
-.rbox .bar { position: absolute; left: 0; bottom: 0; height: 4px; width: 0; }
-.rbox .bar.c1 { background: var(--p1); } .rbox .bar.c2 { background: var(--p2); } .rbox .bar.c0 { background: var(--p0); }
 .foot-btns { display: flex; gap: 10px; padding: 10px 20px calc(env(safe-area-inset-bottom) + 20px); }
 .foot-btns .btn { flex: 1; height: 54px; font-size: 16px; }
 .foot-btns .round { width: 54px; height: 54px; border-radius: 16px; }

@@ -43,6 +43,7 @@ Google limits it to **Drive only, and only the files it makes itself**: the "Gym
    - **Save**.
 4. Choose `setup` in the function menu and click **Run**. Approve the permissions (**Advanced**, **Go to Gym app gateway**). The list should hold only: *see and manage the Drive files you use with this app* and *connect to an external service*. If it asks for more than that, stop.
 5. The log shows the **APP KEY** and the **CLAUDE KEY**. Run `setup` again any time to see them.
+   If the log says "Google Drive API has not been used in project … or it is disabled": click the link in the message, click **Enable**, wait a minute, and run `setup` again. (The `appsscript.json` from this repo normally switches it on for you.)
 6. **Deploy**, **New deployment**, **Web app**. Execute as **Me**, access **Anyone**. Copy the **Web app URL** (it ends in `/exec`).
 
 ### Connect the app

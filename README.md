@@ -6,11 +6,18 @@ Ebbe's gym app. Same stack as [eloenborg/dashboard](https://github.com/eloenborg
 
 Live app (after Pages is turned on, see below): https://eloenborg.github.io/gymapp/
 
+## What it does
+
+- **Log at the gym, live.** Start a session (empty, or from a routine). Add each exercise as your trainer gives it, and log every set with big − / + buttons for reps and kg. Switch "Logging for" between people, so two of you can train together; you can each log on your own phone at the same time. It shows what you did last time, a rest timer after each set, and keeps the screen awake.
+- **Routines.** Plans you take to the gym: exercises with sets, reps, kg and rest. Make them by hand, turn a session with your trainer into one (**Save as routine**), or have Claude build one from a routine you found online.
+- **Library.** Your gym's machines, each with a photo, and the exercises done on them. Claude can look at the photos to match an online routine to the equipment your gym actually has.
+- **Progress.** Sessions per week, a calendar of gym days, weeks in a row, and for each exercise a chart per person: heaviest set, estimated 1-rep max, volume, reps or time.
+
 ## Set up the data on Google Drive
 
 This takes about 10 minutes, once. It makes a small script in your Google account (the same account as the dashboard), the **gateway**. It is the only way into your gym data, for the app and for Claude.
 
-Google limits it to **Drive only, and only the files it makes itself**: the "Gym app data" folder and what is inside it. It can't see the rest of your Drive, including the dashboard's folder. It has no access to Gmail and no access to Calendar.
+Google limits it to **Drive only, and only the files it makes itself**: the "Gym app data" folder and what is inside it (your data file, daily backups, and the "Machine photos" folder). It can't see the rest of your Drive, including the dashboard's folder. It has no access to Gmail and no access to Calendar.
 
 1. Go to https://script.google.com and click **New project**. Name it `Gym app gateway`.
 2. **Project Settings** (gear on the left): tick **Show "appsscript.json" manifest file in editor**.
@@ -26,6 +33,8 @@ Google limits it to **Drive only, and only the files it makes itself**: the "Gym
 
 On each device, open the app and go to **Settings**. Paste the Web app URL and the **APP KEY**, then tap **Save and test**. Use the app key here, never the Claude key.
 
+If you set up the gateway before machine photos were added: paste the new [gateway/gateway.gs](gateway/gateway.gs) into `Code.gs`, save, then **Deploy**, **Manage deployments**, edit (pencil), Version **New version**, **Deploy**. The address stays the same.
+
 ## Let Claude reach the data (optional)
 
 In https://claude.ai/code, add a cloud environment named `Gym app`:
@@ -35,6 +44,8 @@ In https://claude.ai/code, add a cloud environment named `Gym app`:
   GYMAPP_GATEWAY_URL=<the Web app URL>
   GYMAPP_GATEWAY_KEY=<the CLAUDE KEY>
   ```
+
+Then, in a Claude session on this repo, you can say for example: "Here's a routine I found: <link>. Make it a routine in my gym app using the machines I have." Claude pulls your machines and their photos, matches the exercises, and adds the routine.
 
 If a key leaks: in the gateway, run `newKeysAndForgetOld`, then put the new keys back on your devices and in the environment.
 

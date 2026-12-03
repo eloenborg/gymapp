@@ -181,6 +181,7 @@ export async function loadData() {
     for (const id of saved.outbox || []) if (items.has(id)) outbox.set(id, items.get(id));
     rev = Number(saved.rev) || 0;
   }
+  for (const ref of (await idbGet('pendingPhotos')) || []) pendingPhotos.add(ref);
   loaded = true;
   sync.state = isDataConnected() ? 'syncing' : 'local';
   emit();
@@ -263,6 +264,66 @@ export async function testGateway() {
   return 'Connected. Your data is saved on Google Drive.';
 }
 
+// ------------------------------------------------------------- photos
+//
+// Machine photos are files in the "Machine photos" folder on Drive. An item
+// keeps the file id in its `photo` field. Each device keeps a copy of every
+// photo it has shown, so they appear offline too. A photo taken before Drive
+// is connected (or while offline) gets a "local-..." id and goes up at the
+// next sync; the items pointing at it are then changed to the Drive id.
+
+const pendingPhotos = new Set();
+const photoUrls = new Map();     // ref -> Promise<data URL | null>
+
+export async function savePhoto({ name, mimeType, data }) {
+  if (isDataConnected()) {
+    try {
+      const j = await call({ action: 'filePut', name, mimeType, data });
+      await idbSet('photo:' + j.file.id, { mimeType, data });
+      return j.file.id;
+    } catch (e) {
+      if (!e.offline) throw e;
+    }
+  }
+  const ref = 'local-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  await idbSet('photo:' + ref, { mimeType, data, name });
+  pendingPhotos.add(ref);
+  await idbSet('pendingPhotos', [...pendingPhotos]);
+  return ref;
+}
+
+// A data: URL for a photo, or null when it can't be had right now.
+export function photoURL(ref) {
+  if (!ref) return Promise.resolve(null);
+  if (!photoUrls.has(ref)) {
+    const p = (async () => {
+      let hit = await idbGet('photo:' + ref);
+      if (!hit && !ref.startsWith('local-') && isDataConnected()) {
+        const j = await call({ action: 'fileGet', id: ref });
+        hit = { mimeType: j.file.mimeType, data: j.file.data };
+        await idbSet('photo:' + ref, hit);
+      }
+      return hit ? 'data:' + hit.mimeType + ';base64,' + hit.data : null;
+    })().catch(() => null);
+    photoUrls.set(ref, p);
+    p.then((u) => { if (!u) photoUrls.delete(ref); });
+  }
+  return photoUrls.get(ref);
+}
+
+async function uploadPendingPhotos() {
+  for (const ref of [...pendingPhotos]) {
+    const hit = await idbGet('photo:' + ref);
+    if (hit) {
+      const j = await call({ action: 'filePut', name: hit.name || 'photo', mimeType: hit.mimeType, data: hit.data });
+      await idbSet('photo:' + j.file.id, { mimeType: hit.mimeType, data: hit.data });
+      for (const it of all()) if (it.photo === ref) patch(it.id, { photo: j.file.id });
+    }
+    pendingPhotos.delete(ref);
+    await idbSet('pendingPhotos', [...pendingPhotos]);
+  }
+}
+
 let syncing = null;
 let again = false;
 
@@ -288,6 +349,7 @@ export function syncNow() {
         applyIncoming(j.items);
         rev = Math.max(rev, Number(j.rev) || 0);
         await persistNow();
+        if (pendingPhotos.size) await uploadPendingPhotos();
       } while (again);
       sync.state = 'synced';
       sync.error = '';
@@ -333,7 +395,7 @@ export function startSync() {
 
 // For tests: start from nothing.
 export function _reset() {
-  items.clear(); outbox.clear(); rev = 0; loaded = false; memoryCopy.clear();
+  items.clear(); outbox.clear(); rev = 0; loaded = false; memoryCopy.clear(); pendingPhotos.clear(); photoUrls.clear();
   sync.state = 'local'; sync.error = ''; sync.lastSync = 0;
 }
 export function _rev() { return rev; }

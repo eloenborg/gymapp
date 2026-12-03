@@ -113,7 +113,7 @@ await check('gateway: a wrong or missing key is refused; unknown actions are ref
   const { gw, app } = freshGateway();
   must(/Wrong key/.test(gw.post({ action: 'pull', key: 'nope' }).error), 'wrong key');
   must(/Wrong key/.test(gw.post({ action: 'pull' }).error), 'missing key');
-  for (const action of ['mailSearch', 'events', 'filePut']) must(/may not/.test(gw.post({ action, key: app }).error), action);
+  for (const action of ['mailSearch', 'events', 'calendars']) must(/may not/.test(gw.post({ action, key: app }).error), action);
 });
 
 await check('gateway: push then pull, with revisions; resending the same item changes nothing', () => {
@@ -140,6 +140,21 @@ await check('gateway: the first write of each day saves a backup', () => {
   gw.post({ action: 'push', key: app, items: [item('b')] });
   const backups = [...gw.files.values()].filter((f) => /^workspace-\d{4}-\d\d-\d\d\.json$/.test(f.name));
   must(backups.length === 1, 'backups: ' + backups.map((f) => f.name));
+});
+
+await check('gateway: machine photos go into their own folder, and only those can be read back', () => {
+  const { gw, app } = freshGateway();
+  const data64 = Buffer.from('fake photo').toString('base64');
+  const r = gw.post({ action: 'filePut', key: app, name: 'press.jpg', mimeType: 'image/jpeg', data: data64 });
+  must(r.ok && r.file.id, JSON.stringify(r));
+  const folder = [...gw.files.values()].find((f) => f.name === 'Machine photos');
+  must(folder && gw.files.get(r.file.id).parents.includes(folder.id), 'photo should be in "Machine photos"');
+  const back = gw.post({ action: 'fileGet', key: app, id: r.file.id });
+  must(back.ok && Buffer.from(back.file.data, 'base64').toString() === 'fake photo', 'read back');
+  gw.post({ action: 'push', key: app, items: [item('a')] });
+  const ws = [...gw.files.values()].find((f) => f.name === 'workspace.json');
+  must(!gw.post({ action: 'fileGet', key: app, id: ws.id }).ok, 'the data file must not be readable as a photo');
+  must(!gw.post({ action: 'filePut', key: app, name: 'x.txt', mimeType: 'text/plain', data: data64 }).ok, 'only pictures');
 });
 
 // ---------- the app's data layer (js/data.js), against the fake gateway ----------
@@ -175,6 +190,60 @@ await check('data: the app refuses the Claude key', async () => {
 
 await check('data: the gateway key never ends up in the data', async () => {
   must(!JSON.stringify(data.all()).includes(data.gatewayConfig().key), 'key in data');
+});
+
+await check('data: a photo taken before connecting is kept on the device, then uploaded and relinked', async () => {
+  data._reset();
+  data.setGatewayConfig({ url: '', key: '' });
+  await data.loadData();
+  const ref = await data.savePhoto({ name: 'p.jpg', mimeType: 'image/jpeg', data: Buffer.from('img').toString('base64') });
+  must(ref.startsWith('local-'), 'local id: ' + ref);
+  data.put({ id: 'eq1', kind: 'equipment', name: 'Sample machine', photo: ref });
+  must(/^data:image\/jpeg;base64,/.test(await data.photoURL(ref)), 'shown from the device copy');
+  const { gw, app } = freshGateway();
+  globalThis.fetch = fetchThrough(gw);
+  data.setGatewayConfig({ url: GW, key: app });
+  await data.syncNow();
+  await data.syncNow();
+  const now = data.get('eq1').photo;
+  must(now && !now.startsWith('local-') && gw.files.has(now), 'relinked to the Drive file: ' + now);
+  must(gw.workspace().items.eq1.photo === now, 'Drive copy points at the Drive file');
+});
+
+// ---------- the gym model (js/gym.js) ----------
+
+const gym = await import(pathToFileURL(join(ROOT, 'js/gym.js')).href);
+
+await check('gym: a session from a routine logs sets per person, remembers last time, and tracks progress', async () => {
+  data._reset();
+  data.setGatewayConfig({ url: '', key: '' });
+  await data.loadData();
+  const a = gym.newPerson('Person A'), b = gym.newPerson('Person B');
+  const x = gym.newExercise('Sample press');
+  const r = data.put({ id: 'r1', kind: 'routine', name: 'Sample routine', steps: [{ exerciseId: x.id, sets: 3, reps: 10, weight: 20, rest: 60 }] });
+  const s1 = gym.startSession(r.id);
+  must(s1.exercises[0] === x.id && s1.plan[x.id].reps === 10 && s1.people.length === 2, 'session from routine');
+  gym.logSet(s1.id, x.id, a.id, { weight: '20', reps: 10 });
+  gym.logSet(s1.id, x.id, a.id, { weight: '22,5', reps: 8 });
+  gym.logSet(s1.id, x.id, b.id, { weight: 15, reps: 12 });
+  data.patch(s1.id, { endedAt: Date.now(), date: '2026-01-05' });
+  const s2 = gym.startSession(r.id);
+  const last = gym.lastTime(x.id, a.id, s2.id);
+  must(last && last.sets.length === 2 && last.sets[1].weight === 22.5, 'last time for A');
+  gym.logSet(s2.id, x.id, a.id, { weight: 25, reps: 6 });
+  const h = gym.exerciseHistory(x.id, a.id);
+  must(h.length === 2 && h[0].best === 22.5 && h[1].best === 25, 'history: ' + JSON.stringify(h.map((p) => p.best)));
+  must(Math.round(h[1].e1rm * 10) / 10 === 29.2, 'est 1RM ' + h[1].e1rm);
+  must(gym.exerciseHistory(x.id, b.id).length === 1, 'B has one session');
+  const saved = gym.routineFromSession(s1.id, 'Copy');
+  must(saved.steps[0].sets === 2 && saved.steps[0].weight === 22.5, 'routine from session: ' + JSON.stringify(saved.steps[0]));
+});
+
+await check('gym: weeks in a row', () => {
+  const day = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return gym.today(d); };
+  must(gym.weekStreak([{ date: day(0) }, { date: day(7) }, { date: day(14) }]) === 3, 'three weeks');
+  must(gym.weekStreak([{ date: day(0) }, { date: day(21) }]) === 1, 'a gap breaks it');
+  must(gym.weekStreak([]) === 0, 'none');
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

@@ -25,6 +25,10 @@
  * revision number, so readers can ask for "everything since revision N".
  * The day's first write also saves a copy in the backups folder (kept 30 days).
  *
+ * Photos of the gym's machines are saved as files in the "Machine photos"
+ * folder inside the data folder. Both keys may add and read them; only files
+ * in that folder can be read back.
+ *
  * Setup: README.md, "Set up the data on Google Drive".
  * Nothing in this file is secret. The keys live in Script Properties.
  */
@@ -35,14 +39,16 @@ var TIME_ZONE = 'Europe/Copenhagen';
 var KEEP_BACKUP_DAYS = 30;
 var MAX_ITEM_BYTES = 1000000;
 var MAX_PER_HOUR = 1200;
+var PHOTOS_FOLDER_NAME = 'Machine photos';
+var MAX_FILE_BYTES = 8000000;
 
 var DRIVE = 'https://www.googleapis.com/drive/v3';
 var DRIVE_UP = 'https://www.googleapis.com/upload/drive/v3';
 
 // Which actions each key may use.
 var ALLOWED = {
-  app: ['ping', 'pull', 'push'],
-  claude: ['ping', 'pull', 'push']
+  app: ['ping', 'pull', 'push', 'filePut', 'fileGet'],
+  claude: ['ping', 'pull', 'push', 'filePut', 'fileGet']
 };
 
 // ---------------------------------------------------------------- web app
@@ -110,7 +116,34 @@ var ACTIONS = {
     }
   },
 
+  // { name, mimeType, data (base64) } -> { file: { id, name, mimeType, size } }
+  // Saves a photo in the "Machine photos" folder.
+  filePut: function (body) {
+    var mime = String(body.mimeType || '');
+    if (!/^image\/(png|jpeg|webp|gif|heic|heif)$/.test(mime)) throw new Error('Only pictures (PNG, JPEG, WebP, GIF, HEIC) can be saved.');
+    var bytes;
+    try { bytes = Utilities.base64Decode(String(body.data || '')); } catch (e) { throw new Error('The picture could not be read.'); }
+    if (!bytes.length) throw new Error('The picture was empty.');
+    if (bytes.length > MAX_FILE_BYTES) throw new Error('That picture is too big (' + Math.round(bytes.length / 1e6) + ' MB; the limit is 8 MB).');
+    var name = String(body.name || 'photo').replace(/[^\w .()-]+/g, '_').slice(0, 80) || 'photo';
+    var folder = photosFolder_();
+    var made = api_('post', DRIVE + '/files?fields=id', { name: name, mimeType: mime, parents: [folder] });
+    api_('patch', DRIVE_UP + '/files/' + made.id + '?uploadType=media', bytes, mime);
+    return { file: { id: made.id, name: name, mimeType: mime, size: bytes.length } };
+  },
 
+  // { id } -> { file: { id, name, mimeType, size, data (base64) } }
+  // Only for files in the "Machine photos" folder.
+  fileGet: function (body) {
+    var id = String(body.id || '');
+    if (!/^[\w-]{1,128}$/.test(id)) throw new Error('fileGet needs a file id.');
+    var meta = api_('get', DRIVE + '/files/' + id + '?fields=id,name,mimeType,parents,trashed', null, null, true);
+    if (!meta || meta.trashed || (meta.parents || []).indexOf(photosFolder_()) < 0) throw new Error('No such photo.');
+    var res = UrlFetchApp.fetchAll([request_('get', DRIVE + '/files/' + id + '?alt=media')])[0];
+    if (res.getResponseCode() >= 300) parse_(res);
+    var bytes = res.getContent();
+    return { file: { id: id, name: meta.name, mimeType: meta.mimeType, size: bytes.length, data: Utilities.base64Encode(bytes) } };
+  }
 };
 
 // ------------------------------------------------------------------ setup
@@ -248,6 +281,7 @@ function dataFolder_() {
     if (meta && meta.id && !meta.trashed) return id;
     p.deleteProperty('FILE_ID');
     p.deleteProperty('BACKUP_FOLDER_ID');
+    p.deleteProperty('PHOTOS_FOLDER_ID');
   }
   var made = api_('post', DRIVE + '/files?fields=id', { name: DATA_FOLDER_NAME, mimeType: 'application/vnd.google-apps.folder' });
   p.setProperty('FOLDER_ID', made.id);
@@ -283,6 +317,22 @@ function backupOncePerDay_() {
     (list.files || []).forEach(function (f) { api_('delete', DRIVE + '/files/' + f.id); });
   }
   p.setProperty('BACKUP_DAY', day);
+}
+
+function photosFolder_() {
+  var p = props_();
+  var id = p.getProperty('PHOTOS_FOLDER_ID');
+  if (id) {
+    var meta = api_('get', DRIVE + '/files/' + id + '?fields=id,trashed', null, null, true);
+    if (meta && meta.id && !meta.trashed) return id;
+  }
+  var folder = dataFolder_();
+  id = findChild_(folder, PHOTOS_FOLDER_NAME);
+  if (!id) {
+    id = api_('post', DRIVE + '/files?fields=id', { name: PHOTOS_FOLDER_NAME, mimeType: 'application/vnd.google-apps.folder', parents: [folder] }).id;
+  }
+  p.setProperty('PHOTOS_FOLDER_ID', id);
+  return id;
 }
 
 function findChild_(folder, name) {
@@ -321,8 +371,8 @@ function request_(method, url, payload, contentType) {
   var r = { url: url, method: method, muteHttpExceptions: true,
             headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() } };
   if (payload !== null && payload !== undefined) {
-    // a string goes as it is; anything else as JSON
-    r.payload = typeof payload === 'string' ? payload : JSON.stringify(payload);
+    // a string or a byte array (a photo) goes as it is; anything else as JSON
+    r.payload = (typeof payload === 'string' || Array.isArray(payload)) ? payload : JSON.stringify(payload);
     r.contentType = contentType || 'application/json';
   }
   return r;

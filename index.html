@@ -15,52 +15,30 @@
 </head>
 <body>
   <header class="top">
-    <a href="#log" class="brand">Gym</a>
+    <a href="#today" class="brand">Gym</a>
     <span id="sync-dot" class="sync-dot" title="Not connected to Google Drive"></span>
-    <a href="#settings" class="gear" aria-label="Settings">⚙</a>
+    <a href="#settings" class="gear" data-tab="settings" aria-label="Settings">⚙</a>
   </header>
 
-  <main>
-    <!-- The log: a placeholder until the real gym screens are built. -->
-    <section id="screen-log" class="screen">
-      <h1>Log</h1>
-      <form id="log-form" class="row">
-        <input id="log-text" type="text" placeholder="What did you do? e.g. Squat 3×5 @ 80 kg" autocomplete="off">
-        <button type="submit">Add</button>
-      </form>
-      <ul id="log-list" class="list"></ul>
-      <p id="log-empty" class="muted">Nothing logged yet.</p>
-    </section>
+  <!-- tabs at the bottom on a phone, a sidebar on a computer -->
+  <nav class="nav">
+    <a href="#today" data-tab="today"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg><span>Today</span></a>
+    <a href="#routines" data-tab="routines"><svg viewBox="0 0 24 24"><path d="M5 5h14v2H5zM5 11h14v2H5zM5 17h9v2H5z"/></svg><span>Routines</span></a>
+    <a href="#library" data-tab="library"><svg viewBox="0 0 24 24"><path d="M3 9h3v6H3zM18 9h3v6h-3zM6 10.5h2v3H6zM16 10.5h2v3h-2zM8 11.25h8v1.5H8z"/></svg><span>Library</span></a>
+    <a href="#progress" data-tab="progress"><svg viewBox="0 0 24 24"><path d="M4 20V10h3v10zM10.5 20V4h3v16zM17 20v-7h3v7z"/></svg><span>Progress</span></a>
+  </nav>
 
-    <section id="screen-settings" class="screen" hidden>
-      <h1>Settings</h1>
+  <main id="main"></main>
 
-      <h2>Data on Google Drive</h2>
-      <p class="muted">Your data is saved in the "Gym app data" folder on your Google Drive, through your own gateway script. See the README for setup.</p>
-      <label>Gateway address (Web app URL, ends in /exec)
-        <input id="gw-url" type="url" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off">
-      </label>
-      <label>App key
-        <input id="gw-key" type="password" autocomplete="off">
-      </label>
-      <div class="row">
-        <button id="gw-save" type="button">Save and test</button>
-        <button id="gw-clear" type="button" class="quiet">Disconnect</button>
-      </div>
-      <p id="gw-status" class="muted"></p>
-
-      <h2>Version</h2>
-      <p id="version" class="muted"></p>
-      <button id="force-update" type="button">Force update</button>
-
-      <h2>Theme</h2>
-      <div class="row">
-        <button type="button" data-theme-set="dark">Dark</button>
-        <button type="button" data-theme-set="light">Light</button>
-        <button type="button" data-theme-set="auto">Auto</button>
-      </div>
-    </section>
-  </main>
+  <button id="rest" class="rest" hidden></button>
+  <div id="toast" class="toast" role="status" hidden></div>
+  <div id="tip" class="tip" hidden></div>
+  <div id="sheet" class="sheet-bg" hidden>
+    <div class="sheet" role="dialog" aria-modal="true">
+      <button class="icon quiet close" data-close-sheet aria-label="Close">✕</button>
+      <div id="sheet-body"></div>
+    </div>
+  </div>
 
   <script type="module" src="js/app.js"></script>
 </body>

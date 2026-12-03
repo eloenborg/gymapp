@@ -14,6 +14,13 @@
 //   node tools/data.mjs ping
 //   node tools/data.mjs pull          all items -> $DIR/workspace.json, prints a summary
 //   node tools/data.mjs push FILE     FILE: a JSON list of whole items (or { "items": [...] })
+//   node tools/data.mjs photos        every machine photo -> $DIR/photos/<id>.jpg (look at them with the Read tool)
+//   node tools/data.mjs file-get ID   one photo -> $DIR/photos/, prints its path
+//
+// What the items are: js/gym.js (person, equipment, exercise, routine, session, set).
+// To build a routine from one found online: pull, look at the machines
+// (photos and names), make missing exercises (linked by equipmentId), then
+// push one routine item whose steps use those exercise ids.
 //
 // Push sends whole items. Start from the copy in workspace.json, change what
 // you need, and keep id and kind. updatedAt is set here, newer than the copy
@@ -79,6 +86,16 @@ function summary(items) {
   return { items: live.length, byKind };
 }
 
+async function getPhoto(id) {
+  const { file } = await call({ action: 'fileGet', id });
+  const ext = { 'image/png': '.png', 'image/jpeg': '.jpg', 'image/webp': '.webp', 'image/gif': '.gif', 'image/heic': '.heic', 'image/heif': '.heif' }[file.mimeType] || '';
+  const dir = join(DIR, 'photos');
+  mkdirSync(dir, { recursive: true });
+  const out = join(dir, String(file.id).replace(/[^\w-]/g, '_') + ext);
+  writeFileSync(out, Buffer.from(file.data, 'base64'));
+  return { wrote: out, name: file.name, size: file.size };
+}
+
 const [cmd, a1] = process.argv.slice(2);
 
 switch (cmd) {
@@ -118,6 +135,21 @@ switch (cmd) {
     break;
   }
 
+  case 'file-get': {
+    if (!a1) fail('file-get needs the photo id (the "photo" field of an equipment item).');
+    print(await getPhoto(a1));
+    break;
+  }
+
+  case 'photos': {
+    const j = await call({ action: 'pull', since: 0 });
+    const eqs = j.items.filter((it) => it.kind === 'equipment' && !it.deleted && it.photo && !String(it.photo).startsWith('local-'));
+    const out = [];
+    for (const e of eqs) out.push({ equipment: e.name, equipmentId: e.id, ...(await getPhoto(e.photo)) });
+    print(out);
+    break;
+  }
+
   default:
-    fail('Usage: node tools/data.mjs ping | pull | push FILE');
+    fail('Usage: node tools/data.mjs ping | pull | push FILE | photos | file-get ID');
 }

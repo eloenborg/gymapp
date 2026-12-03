@@ -1,0 +1,13 @@
+# The repo is public. Never commit personal data or secrets.
+# Ebbe's gym data lives on his Google Drive only, never here.
+*-export.json
+workspace*.json
+gymapp-data/
+backups/
+*.secret
+.env
+.env.*
+
+node_modules
+.DS_Store
+Thumbs.db

@@ -1,0 +1,57 @@
+/* Gym app styles. Colours are :root variables; dark is the default. */
+
+@font-face { font-family: 'Fraunces'; src: url('fonts/fraunces.woff2') format('woff2'); font-display: swap; }
+@font-face { font-family: 'Outfit'; src: url('fonts/outfit.woff2') format('woff2'); font-display: swap; }
+
+:root, [data-theme="dark"] {
+  --bg: #15171C; --panel: #1E2128; --line: #2C3039; --text: #ECEDEF; --muted: #9298A3; --accent: #E8B04A;
+}
+[data-theme="light"] {
+  --bg: #FBFBF7; --panel: #FFFFFF; --line: #E2E2DC; --text: #1B1D22; --muted: #6B707A; --accent: #B07A12;
+}
+@media (prefers-color-scheme: light) {
+  [data-theme="auto"] { --bg: #FBFBF7; --panel: #FFFFFF; --line: #E2E2DC; --text: #1B1D22; --muted: #6B707A; --accent: #B07A12; }
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 'Outfit', system-ui, sans-serif; }
+h1, h2, .brand { font-family: 'Fraunces', Georgia, serif; font-weight: 600; }
+h1 { font-size: 1.9rem; margin: 0.4rem 0 1rem; }
+h2 { font-size: 1.15rem; margin: 2rem 0 0.4rem; }
+a { color: var(--accent); }
+.muted { color: var(--muted); }
+
+.top {
+  position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 0.6rem;
+  padding: calc(env(safe-area-inset-top) + 0.6rem) 1rem 0.6rem; background: var(--bg); border-bottom: 1px solid var(--line);
+}
+.brand { font-size: 1.3rem; text-decoration: none; color: var(--text); }
+.gear { margin-left: auto; font-size: 1.3rem; text-decoration: none; color: var(--muted); }
+.sync-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+.sync-dot.synced { background: #5BBF7A; }
+.sync-dot.syncing { background: var(--accent); }
+.sync-dot.error { background: #D9534F; }
+
+main { max-width: 680px; margin: 0 auto; padding: 1rem 1rem calc(env(safe-area-inset-bottom) + 2rem); }
+
+.row { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; }
+label { display: block; margin: 0.8rem 0; color: var(--muted); font-size: 0.9rem; }
+input {
+  width: 100%; margin-top: 0.25rem; padding: 0.65rem 0.8rem; font: inherit; color: var(--text);
+  background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+}
+.row input { flex: 1; width: auto; margin: 0; }
+button {
+  padding: 0.6rem 1rem; font: inherit; font-weight: 500; color: var(--bg); background: var(--accent);
+  border: 0; border-radius: 10px; cursor: pointer;
+}
+button.quiet { color: var(--muted); background: transparent; border: 1px solid var(--line); }
+
+.list { list-style: none; padding: 0; margin: 1rem 0; }
+.list li {
+  display: flex; align-items: center; gap: 0.75rem; padding: 0.7rem 0.9rem; margin-bottom: 0.5rem;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+}
+.list li span { flex: 1; }
+.list time { color: var(--muted); font-size: 0.85rem; }
+.list button { padding: 0.2rem 0.55rem; }

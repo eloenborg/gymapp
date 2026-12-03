@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#15171C">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Gym">
+  <title>Gym</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <link rel="stylesheet" href="style.css">
+  <script src="js/theme.js"></script>
+</head>
+<body>
+  <header class="top">
+    <a href="#log" class="brand">Gym</a>
+    <span id="sync-dot" class="sync-dot" title="Not connected to Google Drive"></span>
+    <a href="#settings" class="gear" aria-label="Settings">⚙</a>
+  </header>
+
+  <main>
+    <!-- The log: a placeholder until the real gym screens are built. -->
+    <section id="screen-log" class="screen">
+      <h1>Log</h1>
+      <form id="log-form" class="row">
+        <input id="log-text" type="text" placeholder="What did you do? e.g. Squat 3×5 @ 80 kg" autocomplete="off">
+        <button type="submit">Add</button>
+      </form>
+      <ul id="log-list" class="list"></ul>
+      <p id="log-empty" class="muted">Nothing logged yet.</p>
+    </section>
+
+    <section id="screen-settings" class="screen" hidden>
+      <h1>Settings</h1>
+
+      <h2>Data on Google Drive</h2>
+      <p class="muted">Your data is saved in the "Gym app data" folder on your Google Drive, through your own gateway script. See the README for setup.</p>
+      <label>Gateway address (Web app URL, ends in /exec)
+        <input id="gw-url" type="url" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off">
+      </label>
+      <label>App key
+        <input id="gw-key" type="password" autocomplete="off">
+      </label>
+      <div class="row">
+        <button id="gw-save" type="button">Save and test</button>
+        <button id="gw-clear" type="button" class="quiet">Disconnect</button>
+      </div>
+      <p id="gw-status" class="muted"></p>
+
+      <h2>Version</h2>
+      <p id="version" class="muted"></p>
+      <button id="force-update" type="button">Force update</button>
+
+      <h2>Theme</h2>
+      <div class="row">
+        <button type="button" data-theme-set="dark">Dark</button>
+        <button type="button" data-theme-set="light">Light</button>
+        <button type="button" data-theme-set="auto">Auto</button>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

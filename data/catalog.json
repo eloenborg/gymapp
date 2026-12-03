@@ -1,0 +1,471 @@
+{
+ "about": "Machines and exercises to seed the app with. No photos here: the photos are private and live on Google Drive (Settings, Add photos). photoFile is the file name the photo import matches on.",
+ "machines": [
+  {
+   "id": "3001",
+   "name": "Leg Extension",
+   "category": "Legs",
+   "brand": "Gym80 Sygnum",
+   "photoFile": "g80_3001.jpg",
+   "howTo": "https://gym80.de/en/product/3001/"
+  },
+  {
+   "id": "3002",
+   "name": "Lying Leg Curl",
+   "category": "Legs",
+   "brand": "Gym80 Sygnum",
+   "photoFile": "g80_3002.jpg",
+   "howTo": "https://gym80.de/en/product/3002/"
+  },
+  {
+   "id": "3003",
+   "name": "Seated Leg Curl",
+   "category": "Legs",
+   "brand": "Gym80 Sygnum",
+   "photoFile": "g80_3003.jpg",
+   "howTo": "https://gym80.de/en/product/3003/"
+  },
+  {
+   "id": "3004",
+   "name": "Kneeling Glutes Kick",
+   "category": "Glutes",
+   "brand": "Gym80 Sygnum",
+   "photoFile": "g80_3004.jpg",
+   "howTo": "https://gym80.de/en/product/3004/"
+  },
+  {
+   "id": "3005",
+   "name": "Gluteus Kick Radial",
+   "category": "Glutes",
+   "brand": "Gym80 Sygnum",
+   "photoFile": "g80_3005.jpg",
+   "howTo": "https://gym80.de/en/product/3005/"
+  },
+  {
+   "id": "3006",
+   "name": "Total Hip Machine",
+   "category": "Glutes",
+   "brand": "Gym80 Sygnum",
+   "photoFile": "g80_3006.jpg",
+   "howTo": "https://gym80.de/en/product/3006/"
+  },
+  {
+   "id": "3007",
+   "name": "Lower Back Machine",
+   "category": "Back",
+   "brand": "Gym80 Sygnum",
+   "photoFile": "g80_3007.jpg",
+   "howTo": "https://gym80.de/en/product/3007/"
+  },
+  {
+   "id": "3008",
+   "name": "Abdominal Crunch",
+   "category": "Core",
+   "brand": "Gym80 Sygnum",
+   "photoFile": "g80_3008.jpg",
+   "howTo": "https://gym80.de/en/product/3008/"
+  },
+  {
+   "id": "3010",
+   "name": "Biceps Machine",
+   "category": "Arms",
+   "brand": "Gym80 Sygnum",
+   "photoFile": "g80_3010.jpg",
+   "howTo": "https://gym80.de/en/product/3010/"
+  },
+  {
+   "id": "3011",
+   "name": "Triceps Extension",
+   "category": "Arms",
+   "brand": "Gym80 Sygnum",
+   "photoFile": "g80_3011.jpg",
+   "howTo": "https://gym80.de/en/product/3011/"
+  },
+  {
+   "id": "3012N",
+   "name": "Pull Over Machine",
+   "category": "Chest",
+   "brand": "Gym80 Sygnum",
+   "photoFile": "g80_3012n.jpg",
+   "howTo": "https://gym80.de/en/product/3012n/"
+  },
+  {
+   "id": "3013",
+   "name": "Standing Leg Curl",
+   "category": "Legs",
+   "brand": "Gym80 Sygnum",
+   "photoFile": "g80_3013.jpg",
+   "howTo": "https://gym80.de/en/product/3013/"
+  },
+  {
+   "id": "3014",
+   "name": "Chest Crossover Machine",
+   "category": "Chest",
+   "brand": "Gym80 Sygnum",
+   "photoFile": "g80_3014.jpg",
+   "howTo": "https://gym80.de/en/product/3014/"
+  },
+  {
+   "id": "3016",
+   "name": "Seated Chest Press",
+   "category": "Chest",
+   "brand": "Gym80 Sygnum",
+   "photoFile": "g80_3016.jpg",
+   "howTo": "https://gym80.de/en/product/3016/"
+  },
+  {
+   "id": "3017",
+   "name": "Chin & Dip Machine",
+   "category": "Back",
+   "brand": "Gym80 Sygnum",
+   "photoFile": "g80_3017.jpg",
+   "howTo": "https://gym80.de/en/product/3017/"
+  },
+  {
+   "id": "3018",
+   "name": "Standing Calf Raise",
+   "category": "Legs",
+   "brand": "Gym80 Sygnum",
+   "photoFile": "g80_3018.jpg",
+   "howTo": "https://gym80.de/en/product/3018/"
+  },
+  {
+   "id": "3020",
+   "name": "Lat Pulldown Machine",
+   "category": "Back",
+   "brand": "Gym80 Sygnum",
+   "photoFile": "g80_3020.jpg",
+   "howTo": "https://gym80.de/en/product/3020/"
+  },
+  {
+   "id": "3021",
+   "name": "Butterfly With Pads",
+   "category": "Chest",
+   "brand": "Gym80 Sygnum",
+   "photoFile": "g80_3021.jpg",
+   "howTo": "https://gym80.de/en/product/3021/"
+  },
+  {
+   "id": "3022",
+   "name": "Butterfly",
+   "category": "Chest",
+   "brand": "Gym80 Sygnum",
+   "photoFile": "g80_3022.jpg",
+   "howTo": "https://gym80.de/en/product/3022/"
+  },
+  {
+   "id": "3023N",
+   "name": "Incline Chest Press",
+   "category": "Chest",
+   "brand": "Gym80 Sygnum",
+   "photoFile": "g80_3023n.jpg",
+   "howTo": "https://gym80.de/en/product/3023n/"
+  },
+  {
+   "id": "3025",
+   "name": "Butterfly Reverse",
+   "category": "Shoulders",
+   "brand": "Gym80 Sygnum",
+   "photoFile": "g80_3025.jpg",
+   "howTo": "https://gym80.de/en/product/3025/"
+  },
+  {
+   "id": "3027",
+   "name": "Seated Calf Press",
+   "category": "Legs",
+   "brand": "Gym80 Sygnum",
+   "photoFile": "g80_3027.jpg",
+   "howTo": "https://gym80.de/en/product/3027/"
+  },
+  {
+   "id": "3028",
+   "name": "Abduction Machine",
+   "category": "Glutes",
+   "brand": "Gym80 Sygnum",
+   "photoFile": "g80_3028.jpg",
+   "howTo": "https://gym80.de/en/product/3028/"
+  },
+  {
+   "id": "3029",
+   "name": "Adduction Machine",
+   "category": "Glutes",
+   "brand": "Gym80 Sygnum",
+   "photoFile": "g80_3029.jpg",
+   "howTo": "https://gym80.de/en/product/3029/"
+  },
+  {
+   "id": "3030",
+   "name": "Seated Leg Press",
+   "category": "Legs",
+   "brand": "Gym80 Sygnum",
+   "photoFile": "g80_3030.jpg",
+   "howTo": "https://gym80.de/en/product/3030/"
+  },
+  {
+   "id": "3031",
+   "name": "Lying Leg Press",
+   "category": "Legs",
+   "brand": "Gym80 Sygnum",
+   "photoFile": "g80_3031.jpg",
+   "howTo": "https://gym80.de/en/product/3031/"
+  },
+  {
+   "id": "3032",
+   "name": "Shoulder Press",
+   "category": "Shoulders",
+   "brand": "Gym80 Sygnum",
+   "photoFile": "g80_3032.jpg",
+   "howTo": "https://gym80.de/en/product/3032/"
+  },
+  {
+   "id": "3034",
+   "name": "Lying Abdominal Machine",
+   "category": "Core",
+   "brand": "Gym80 Sygnum",
+   "photoFile": "g80_3034.jpg",
+   "howTo": "https://gym80.de/en/product/3034/"
+  },
+  {
+   "id": "3036",
+   "name": "Dip Machine",
+   "category": "Arms",
+   "brand": "Gym80 Sygnum",
+   "photoFile": "g80_3036.jpg",
+   "howTo": "https://gym80.de/en/product/3036/"
+  },
+  {
+   "id": "3037",
+   "name": "Abdominal Machine",
+   "category": "Core",
+   "brand": "Gym80 Sygnum",
+   "photoFile": "g80_3037.jpg",
+   "howTo": "https://gym80.de/en/product/3037/"
+  },
+  {
+   "id": "3038",
+   "name": "Lower Back Machine",
+   "category": "Back",
+   "brand": "Gym80 Sygnum",
+   "photoFile": "g80_3038.jpg",
+   "howTo": "https://gym80.de/en/product/3038/"
+  },
+  {
+   "id": "3039",
+   "name": "Seated Row (No Chest Pad)",
+   "category": "Back",
+   "brand": "Gym80 Sygnum",
+   "photoFile": "g80_3039.jpg",
+   "howTo": "https://gym80.de/en/product/3039/"
+  },
+  {
+   "id": "3040",
+   "name": "Seated Row Machine",
+   "category": "Back",
+   "brand": "Gym80 Sygnum",
+   "photoFile": "g80_3040.jpg",
+   "howTo": "https://gym80.de/en/product/3040/"
+  },
+  {
+   "id": "3047",
+   "name": "ISO Lat",
+   "category": "Back",
+   "brand": "Gym80 Sygnum",
+   "photoFile": "g80_3047.jpg",
+   "howTo": "https://gym80.de/en/product/3047/"
+  },
+  {
+   "id": "3050",
+   "name": "Lateral Raise With Grips",
+   "category": "Shoulders",
+   "brand": "Gym80 Sygnum",
+   "photoFile": "g80_3050.jpg",
+   "howTo": "https://gym80.de/en/product/3050/"
+  },
+  {
+   "id": "3071",
+   "name": "Forearms Machine",
+   "category": "Arms",
+   "brand": "Gym80 Sygnum",
+   "photoFile": "g80_3071.jpg",
+   "howTo": "https://gym80.de/en/product/3071/"
+  },
+  {
+   "id": "3095",
+   "name": "Triceps Overhead",
+   "category": "Arms",
+   "brand": "Gym80 Sygnum",
+   "photoFile": "g80_3095.jpg",
+   "howTo": "https://gym80.de/en/product/3095/"
+  },
+  {
+   "id": "3096",
+   "name": "Neck Press",
+   "category": "Shoulders",
+   "brand": "Gym80 Sygnum",
+   "photoFile": "g80_3096.jpg",
+   "howTo": "https://gym80.de/en/product/3096/"
+  },
+  {
+   "id": "3097",
+   "name": "Inner Chest Press",
+   "category": "Chest",
+   "brand": "Gym80 Sygnum",
+   "photoFile": "g80_3097.jpg",
+   "howTo": "https://gym80.de/en/product/3097/"
+  },
+  {
+   "id": "3098",
+   "name": "Horizontal Biceps",
+   "category": "Arms",
+   "brand": "Gym80 Sygnum",
+   "photoFile": "g80_3098.jpg",
+   "howTo": "https://gym80.de/en/product/3098/"
+  },
+  {
+   "id": "3099",
+   "name": "Standing Lateral Raise",
+   "category": "Shoulders",
+   "brand": "Gym80 Sygnum",
+   "photoFile": "g80_3099.jpg",
+   "howTo": "https://gym80.de/en/product/3099/"
+  },
+  {
+   "id": "3121",
+   "name": "Standing Chest Crossover",
+   "category": "Chest",
+   "brand": "Gym80 Sygnum",
+   "photoFile": "g80_3121.jpg",
+   "howTo": "https://gym80.de/en/product/3121/"
+  },
+  {
+   "id": "3123",
+   "name": "Lying Leg Extension",
+   "category": "Legs",
+   "brand": "Gym80 Sygnum",
+   "photoFile": "g80_3123.jpg",
+   "howTo": "https://gym80.de/en/product/3123/"
+  },
+  {
+   "id": "3124",
+   "name": "Crunch Machine",
+   "category": "Core",
+   "brand": "Gym80 Sygnum",
+   "photoFile": "g80_3124.jpg",
+   "howTo": "https://gym80.de/en/product/3124/"
+  },
+  {
+   "id": "3225",
+   "name": "Rotary Machine",
+   "category": "Core",
+   "brand": "Gym80 Sygnum",
+   "photoFile": "g80_3225.jpg",
+   "howTo": "https://gym80.de/en/product/3225/"
+  },
+  {
+   "id": "5002",
+   "name": "Innovation Glutes Machine",
+   "category": "Glutes",
+   "brand": "Gym80 Sygnum",
+   "photoFile": "g80_5002.jpg",
+   "howTo": "https://gym80.de/en/product/5002/"
+  },
+  {
+   "id": "5003",
+   "name": "Innovation Rowing Machine",
+   "category": "Back",
+   "brand": "Gym80 Sygnum",
+   "photoFile": "g80_5003.jpg",
+   "howTo": "https://gym80.de/en/product/5003/"
+  },
+  {
+   "id": "5006",
+   "name": "Innovation Multi Extension",
+   "category": "Back",
+   "brand": "Gym80 Sygnum",
+   "photoFile": "g80_5006.jpg",
+   "howTo": "https://gym80.de/en/product/5006/"
+  },
+  {
+   "id": "ROW",
+   "name": "Rowing Machine",
+   "category": "Cardio",
+   "note": "Cardio",
+   "photoFile": "rowing.jpg",
+   "howTo": "https://www.youtube.com/results?search_query=rowing+machine+technique"
+  },
+  {
+   "id": "SKI",
+   "name": "Ski Machine",
+   "category": "Cardio",
+   "note": "Cardio",
+   "photoFile": "ski.jpg",
+   "howTo": "https://www.youtube.com/results?search_query=ski+erg+technique",
+   "credit": "Photo: Kiet Le, CC BY 2.0 (Wikimedia Commons)"
+  },
+  {
+   "id": "AIRBIKE",
+   "name": "Air Bike",
+   "category": "Cardio",
+   "note": "Cardio · photo to add",
+   "photoFile": "air_bike_placeholder.jpg",
+   "howTo": "https://www.youtube.com/results?search_query=air+bike+technique"
+  },
+  {
+   "id": "SLAM",
+   "name": "Slam Ball",
+   "category": "Functional",
+   "note": "Gym80 9240",
+   "photoFile": "slam_ball.jpg",
+   "howTo": "https://gym80.de/en/product/80/"
+  },
+  {
+   "id": "OVERSH",
+   "name": "Ball Over Shoulder",
+   "category": "Functional",
+   "note": "Functional",
+   "photoFile": "medicine_ball.jpg",
+   "howTo": "https://www.youtube.com/results?search_query=ball+over+shoulder+technique"
+  },
+  {
+   "id": "WALL",
+   "name": "Wall Ball",
+   "category": "Functional",
+   "note": "Gym80 9226",
+   "photoFile": "wall_ball.jpg",
+   "howTo": "https://gym80.de/en/product/80/"
+  },
+  {
+   "id": "SLEDPUSH",
+   "name": "Sled Push",
+   "category": "Functional",
+   "note": "Functional",
+   "photoFile": "sled_push.jpg",
+   "howTo": "https://www.youtube.com/results?search_query=sled+push+technique"
+  },
+  {
+   "id": "SLEDPULL",
+   "name": "Sled Pull With Rope",
+   "category": "Functional",
+   "note": "Functional",
+   "photoFile": "sled_pull.jpg",
+   "howTo": "https://www.youtube.com/results?search_query=sled+rope+pull+technique"
+  },
+  {
+   "id": "PCRUNCH",
+   "name": "Partner Crunches",
+   "category": "Core",
+   "note": "On a mat · feet interlocked",
+   "photoFile": "partner_crunches.jpg",
+   "howTo": "https://www.youtube.com/results?search_query=partner+sit+ups+feet+locked+technique"
+  },
+  {
+   "id": "DBPLANK",
+   "name": "Dumbbell Plank",
+   "category": "Core",
+   "note": "With dumbbells",
+   "photoFile": "plank.jpg",
+   "howTo": "https://www.youtube.com/results?search_query=dumbbell+plank+technique",
+   "credit": "Photo: Jaykayfit, CC BY-SA 3.0 (Wikimedia Commons)"
+  }
+ ]
+}

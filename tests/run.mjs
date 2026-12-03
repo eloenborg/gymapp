@@ -36,7 +36,6 @@ const jsFiles = readdirSync(join(ROOT, 'js')).filter((f) => f.endsWith('.js')).m
 await check('every js/*.js file parses as a module', () => {
   const tmp = mkdtempSync(join(tmpdir(), 'gym-'));
   for (const f of jsFiles) {
-    if (f === 'js/theme.js') continue;   // a plain script, checked below
     const copy = join(tmp, f.replace(/\//g, '_') + '.mjs');
     writeFileSync(copy, read(f));
     try { execFileSync(process.execPath, ['--check', copy], { stdio: 'pipe' }); }
@@ -44,8 +43,8 @@ await check('every js/*.js file parses as a module', () => {
   }
 });
 
-await check('sw.js, js/theme.js and the gateway parse as scripts', () => {
-  for (const f of ['sw.js', 'js/theme.js', 'gateway/gateway.gs']) {
+await check('sw.js and the gateway parse as scripts', () => {
+  for (const f of ['sw.js', 'gateway/gateway.gs']) {
     try { new vm.Script(read(f), { filename: f }); } catch (e) { throw new Error(f + ': ' + e.message); }
   }
 });
@@ -57,6 +56,7 @@ await check('the version is a whole number', () => {
 await check('every file the page and manifest point to exists', () => {
   const html = read('index.html');
   const refs = [...html.matchAll(/(?:src|href)="([^"#:]+)"/g)].map((m) => m[1]);
+  refs.push('data/catalog.json');
   const man = JSON.parse(read('manifest.webmanifest'));
   refs.push(...man.icons.map((i) => i.src));
   refs.push(...[...read('style.css').matchAll(/url\('([^')]+)'\)/g)].map((m) => m[1]));
@@ -72,6 +72,24 @@ await check('the repo holds no data files or secrets', () => {
   for (const f of allFiles().filter((x) => /\.(js|mjs|gs|html|json|md|css|yml)$/.test(x))) {
     must(!/script\.google\.com\/macros\/s\/AKfy[\w-]{20,}/.test(read(f)), f + ' contains a real gateway address');
   }
+});
+
+await check('no machine photos in the repo (the Gym80 photos may not be published; they live on Drive)', () => {
+  const pics = allFiles().filter((f) => /\.(jpe?g|png|webp|gif|heic|heif|avif)$/i.test(f) && !/^icon-\d+\.png$/.test(f));
+  must(!pics.length, 'pictures in the repo: ' + pics.join(', '));
+});
+
+await check('the machine catalogue is valid: unique ids, known categories, no pictures inside', () => {
+  const c = JSON.parse(read('data/catalog.json'));
+  const ids = c.machines.map((m) => m.id);
+  must(ids.length >= 50 && new Set(ids).size === ids.length, 'ids must be unique');
+  const cats = ['Cardio', 'Functional', 'Chest', 'Back', 'Shoulders', 'Arms', 'Legs', 'Glutes', 'Core'];
+  for (const m of c.machines) {
+    must(m.name && cats.includes(m.category), 'bad machine: ' + JSON.stringify(m));
+    must(/^[\w.-]+\.jpe?g$/.test(m.photoFile || ''), 'photoFile must be a plain file name: ' + m.id);
+    must(!m.howTo || /^https:\/\//.test(m.howTo), 'howTo must be https: ' + m.id);
+  }
+  must(!/base64|data:image/.test(read('data/catalog.json')), 'no picture data in the catalogue');
 });
 
 // ---------- the gateway (gateway/gateway.gs), against a fake Google ----------
@@ -213,37 +231,58 @@ await check('data: a photo taken before connecting is kept on the device, then u
 // ---------- the gym model (js/gym.js) ----------
 
 const gym = await import(pathToFileURL(join(ROOT, 'js/gym.js')).href);
+const catalog = JSON.parse(read('data/catalog.json')).machines;
 
-await check('gym: a session from a routine logs sets per person, remembers last time, and tracks progress', async () => {
+async function freshModel() {
   data._reset();
   data.setGatewayConfig({ url: '', key: '' });
   await data.loadData();
   const a = gym.newPerson('Person A'), b = gym.newPerson('Person B');
-  const x = gym.newExercise('Sample press');
-  const r = data.put({ id: 'r1', kind: 'routine', name: 'Sample routine', steps: [{ exerciseId: x.id, sets: 3, reps: 10, weight: 20, rest: 60 }] });
-  const s1 = gym.startSession(r.id);
-  must(s1.exercises[0] === x.id && s1.plan[x.id].reps === 10 && s1.people.length === 2, 'session from routine');
-  gym.logSet(s1.id, x.id, a.id, { weight: '20', reps: 10 });
-  gym.logSet(s1.id, x.id, a.id, { weight: '22,5', reps: 8 });
-  gym.logSet(s1.id, x.id, b.id, { weight: 15, reps: 12 });
-  data.patch(s1.id, { endedAt: Date.now(), date: '2026-01-05' });
-  const s2 = gym.startSession(r.id);
-  const last = gym.lastTime(x.id, a.id, s2.id);
-  must(last && last.sets.length === 2 && last.sets[1].weight === 22.5, 'last time for A');
-  gym.logSet(s2.id, x.id, a.id, { weight: 25, reps: 6 });
-  const h = gym.exerciseHistory(x.id, a.id);
-  must(h.length === 2 && h[0].best === 22.5 && h[1].best === 25, 'history: ' + JSON.stringify(h.map((p) => p.best)));
-  must(Math.round(h[1].e1rm * 10) / 10 === 29.2, 'est 1RM ' + h[1].e1rm);
-  must(gym.exerciseHistory(x.id, b.id).length === 1, 'B has one session');
-  const saved = gym.routineFromSession(s1.id, 'Copy');
-  must(saved.steps[0].sets === 2 && saved.steps[0].weight === 22.5, 'routine from session: ' + JSON.stringify(saved.steps[0]));
+  gym.addCatalog(catalog);
+  return { a, b };
+}
+
+await check('gym: adding the catalogue twice makes no copies', async () => {
+  await freshModel();
+  must(gym.machines().length === catalog.length, 'machines: ' + gym.machines().length);
+  must(gym.addCatalog(catalog) === 0 && gym.machines().length === catalog.length, 'second add should add nothing');
+  must(data.get(gym.catalogItemId('3016')).name === catalog.find((m) => m.id === '3016').name, 'fixed ids');
 });
 
-await check('gym: weeks in a row', () => {
-  const day = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return gym.today(d); };
-  must(gym.weekStreak([{ date: day(0) }, { date: day(7) }, { date: day(14) }]) === 3, 'three weeks');
-  must(gym.weekStreak([{ date: day(0) }, { date: day(21) }]) === 1, 'a gap breaks it');
-  must(gym.weekStreak([]) === 0, 'none');
+await check('gym: a program workout logs set dots per person and remembers weights for next time', async () => {
+  const { a, b } = await freshModel();
+  const m1 = gym.catalogItemId('3016'), m2 = gym.catalogItemId('3020');
+  const p = data.put({ id: 'p1', kind: 'program', name: 'Sample day', author: 'trainer', steps: [
+    { machineId: m1, sets: 3, reps: 10, w: { [a.id]: 40, [b.id]: 20 } }, { machineId: m2, sets: 3, reps: 12, w: {} }] });
+  const s1 = gym.startProgram(p.id);
+  must(s1.machines.length === 2 && s1.people.length === 2, 'session from program');
+  must(gym.weightFor(s1, m1, a.id, p.steps[0]) === 40, 'start weight from the program');
+  data.patch(s1.id, { w: { [m1]: { [a.id]: 42.5 } } });
+  for (const n of [1, 2, 3]) gym.saveSet(s1.id, m1, a.id, n, 42.5, 10);
+  gym.saveSet(s1.id, m1, b.id, 1, 20, 10);
+  data.patch(s1.id, { endedAt: Date.now(), date: '2026-01-05' });
+  const s2 = gym.startProgram(p.id);
+  must(gym.weightFor(data.get(s2.id), m1, a.id, p.steps[0]) === 42.5, 'next time starts from last weight');
+  must(gym.weightFor(data.get(s2.id), m1, b.id, p.steps[0]) === 20, 'B too');
+  must(gym.lastTime(m1, a.id, s2.id).sets.length === 3, 'last time');
+});
+
+await check('gym: a live session becomes a program; the next program rotates', async () => {
+  const { a, b } = await freshModel();
+  const m1 = gym.catalogItemId('3030'), m2 = gym.catalogItemId('ROW');
+  const s = gym.startLive();
+  data.patch(s.id, { machines: [m1, m2] });
+  gym.saveSet(s.id, m1, a.id, 1, 100, 8); gym.saveSet(s.id, m1, b.id, 1, 60, 8);
+  gym.saveSet(s.id, m1, a.id, 2, 110, 10); gym.saveSet(s.id, m1, b.id, 2, 65, 10);
+  gym.saveSet(s.id, m1, a.id, 3, 110, 10); gym.saveSet(s.id, m1, b.id, 3, 65, 10);
+  const prog = gym.programFromSession(s.id, 'From the trainer');
+  must(prog.steps[0].sets === 3 && prog.steps[0].reps === 10 && prog.steps[0].w[a.id] === 110 && prog.steps[0].w[b.id] === 65, JSON.stringify(prog.steps[0]));
+  must(prog.steps.length === 2 && prog.author === 'trainer', 'both machines, by the trainer');
+  const p2 = data.put({ id: 'p2', kind: 'program', name: 'Second', author: a.id, steps: [], order: 5 });
+  must(gym.nextProgram().id === prog.id, 'first program first');
+  const w = gym.startProgram(prog.id); data.patch(w.id, { endedAt: Date.now() });
+  must(gym.nextProgram().id === p2.id, 'then the next one');
+  must(gym.trend(m1, a.id).length === 1 && gym.trend(m1, a.id)[0].weight === 110, 'trend uses the heaviest set');
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

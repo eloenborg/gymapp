@@ -8,16 +8,32 @@ Live app (after Pages is turned on, see below): https://eloenborg.github.io/gyma
 
 ## What it does
 
-- **Log at the gym, live.** Start a session (empty, or from a routine). Add each exercise as your trainer gives it, and log every set with big − / + buttons for reps and kg. Switch "Logging for" between people, so two of you can train together; you can each log on your own phone at the same time. It shows what you did last time, a rest timer after each set, and keeps the screen awake.
-- **Routines.** Plans you take to the gym: exercises with sets, reps, kg and rest. Make them by hand, turn a session with your trainer into one (**Save as routine**), or have Claude build one from a routine you found online.
-- **Library.** Your gym's machines, each with a photo, and the exercises done on them. Claude can look at the photos to match an online routine to the equipment your gym actually has.
-- **Progress.** Sessions per week, a calendar of gym days, weeks in a row, and for each exercise a chart per person: heaviest set, estimated 1-rep max, volume, reps or time.
+A phone app for two people training together, often with a personal trainer.
+
+- **Train**: shows the next program with a Start button, a "Live session with trainer" button, and your programs.
+- **Today's training**: a white page with one large machine photo per exercise. Both people's weights and set dots sit on the photo. Tap a weight to change it, tap a dot when a set is done, and tap the photo for the machine's how-to video.
+- **Live session with trainer**: build the workout as you go. Pick the next machine from a photo grid, then save each set with weight and reps for both of you. It shows what you did last time on that machine. Save the session as a program with the bookmark button.
+- **Rest timers**: one per person at the bottom of both training screens. 1:00 by default, changed in 15-second steps. When time's up it turns green, vibrates and beeps.
+- **Log**: past sessions by date, and each person's weights per machine over time.
+- **Machines**: a searchable photo archive of every machine and exercise, filtered by category. Add your own with the camera button.
+- **Program builder**: name, who made it (one of you or the trainer), and the machines in order (drag to reorder).
+
+The design came from a separate Claude conversation. The design files are kept in the private Claude project, not in this public repo.
+
+## Machine photos are private
+
+The Gym80 photos belong to Gym80 and must not be published, and this repo and the live app are public. So **no photos are in this repo**. `data/catalog.json` lists the 58 machines (names, categories, how-to links and photo file names), and the photos go to the "Machine photos" folder on your Google Drive:
+
+1. In the app: **Settings → Add the Gym80 catalogue**.
+2. **Settings → Add photos**, and pick all the photo files (`g80_3016.jpg` and so on, plus the cardio and functional ones). Each file is matched to its machine by name.
+
+Two Wikimedia photos need a credit (the ski machine and the plank). The app shows it on the photo.
 
 ## Set up the data on Google Drive
 
 This takes about 10 minutes, once. It makes a small script in your Google account (the same account as the dashboard), the **gateway**. It is the only way into your gym data, for the app and for Claude.
 
-Google limits it to **Drive only, and only the files it makes itself**: the "Gym app data" folder and what is inside it (your data file, daily backups, and the "Machine photos" folder). It can't see the rest of your Drive, including the dashboard's folder. It has no access to Gmail and no access to Calendar.
+Google limits it to **Drive only, and only the files it makes itself**: the "Gym app data" folder and what is inside it (your data file, daily backups, and the "Machine photos" folder). It can't see the rest of your Drive. It can't see the rest of your Drive, including the dashboard's folder. It has no access to Gmail and no access to Calendar.
 
 1. Go to https://script.google.com and click **New project**. Name it `Gym app gateway`.
 2. **Project Settings** (gear on the left): tick **Show "appsscript.json" manifest file in editor**.
@@ -31,7 +47,7 @@ Google limits it to **Drive only, and only the files it makes itself**: the "Gym
 
 ### Connect the app
 
-On each device, open the app and go to **Settings**. Paste the Web app URL and the **APP KEY**, then tap **Save and test**. Use the app key here, never the Claude key.
+On each phone, open the app, tap the gear on the Train tab to open **Settings**, paste the Web app URL and the **APP KEY**, and tap **Save and test**. Use the app key here, never the Claude key. Both phones then share programs, the log and the photos.
 
 If you set up the gateway before machine photos were added: paste the new [gateway/gateway.gs](gateway/gateway.gs) into `Code.gs`, save, then **Deploy**, **Manage deployments**, edit (pencil), Version **New version**, **Deploy**. The address stays the same.
 
@@ -45,7 +61,7 @@ In https://claude.ai/code, add a cloud environment named `Gym app`:
   GYMAPP_GATEWAY_KEY=<the CLAUDE KEY>
   ```
 
-Then, in a Claude session on this repo, you can say for example: "Here's a routine I found: <link>. Make it a routine in my gym app using the machines I have." Claude pulls your machines and their photos, matches the exercises, and adds the routine.
+Then, in a Claude session on this repo, you can say for example: "Here's a routine I found: <link>. Make it a program in my gym app using the machines at my gym." Claude reads your machines, matches the exercises, and adds the program.
 
 If a key leaks: in the gateway, run `newKeysAndForgetOld`, then put the new keys back on your devices and in the environment.
 

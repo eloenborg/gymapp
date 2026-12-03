@@ -1,0 +1,179 @@
+// Machines: the archive of every machine and exercise at the gym (dark), the
+// machine sheet, adding a machine with a photo, and the machine picker used
+// by the live session and the program builder (white, whole screen).
+
+import * as data from './data.js';
+import * as gym from './gym.js';
+import { esc, icon, ph, openSheet, closeSheet, sheetHead, readPhoto, toast, safeHref, hydratePhotos, fmtDay, go } from './ui.js';
+
+let cat = 'All';
+let query = '';
+
+const sub = (m) => m.code ? `${(m.brand || '').replace(/^Gym80 /, '') || 'Machine'} ${m.code}` : (m.note || m.category || '');
+
+function matches(m, q, c) {
+  if (c !== 'All' && m.category !== c) return false;
+  if (!q) return true;
+  const s = q.toLowerCase();
+  return m.name.toLowerCase().includes(s) || String(m.code || '').toLowerCase().includes(s) || String(m.category || '').toLowerCase().includes(s);
+}
+
+const chips = (cur, act) => ['All', ...gym.CATEGORIES].map((c) => `<button class="chip ${c === cur ? 'on' : ''}" data-act="${act}" data-c="${c}">${c}</button>`).join('');
+
+function tiles() {
+  const list = gym.machines().filter((m) => matches(m, query, cat));
+  if (!list.length) return `<p class="muted">${gym.machines().length ? 'No machines match.' : 'No machines yet.'}</p>`;
+  return `<div class="grid">` + list.map((m) => `
+    <button class="tile" data-act="machine" data-id="${m.id}">${ph(m)}
+      <span class="t"><b>${esc(m.name)}</b><small>${esc(sub(m))}</small></span></button>`).join('') + `</div>`;
+}
+
+function machinesScreen() {
+  const n = gym.machines().length;
+  let h = `<div class="page">
+    <div class="page-top"><div><h1>Machines</h1><span class="eyebrow">${n} machines and exercises</span></div>
+      <button class="icon-btn lime" data-act="machine-new" aria-label="Add machine with a photo">${icon('camera', 22, 2.2)}</button></div>`;
+  if (!n) {
+    h += `<div class="setup"><h2>No machines yet</h2>
+      <p class="note">Add the machine catalogue and its photos in Settings, or add a machine with the camera button.</p>
+      <a class="btn soft" href="#settings">Open Settings</a></div>`;
+  }
+  h += `<label class="search">${icon('search', 18, 2.2)}<span class="sr">Search machines</span>
+      <input id="m-search" type="search" placeholder="Search name or number" value="${esc(query)}" autocomplete="off"></label>
+    <div class="chips">${chips(cat, 'cat')}</div>
+    <div id="m-tiles">${tiles()}</div></div>`;
+  return h;
+}
+
+// ---------------------------------------------------------------- one machine
+
+export function openMachine(id) {
+  const m = data.get(id);
+  if (!m) return;
+  const href = safeHref(m.howTo);
+  const lines = gym.pair().map((p) => {
+    const last = gym.lastTime(m.id, p.id);
+    const tr = gym.trend(m.id, p.id).slice(-6);
+    return `<span>${esc(p.name)}</span><span class="c${gym.slot(p.id)}">${last
+      ? `${esc(last.sets.map((x) => gym.kg(x.weight) + ' × ' + x.reps).join(' · '))} kg <span class="muted">(${esc(fmtDay(last.session.date, { day: 'numeric', month: 'short' }))})</span>` +
+        (tr.length > 1 ? `<br><span class="muted">${esc(tr.map((x) => gym.kg(x.weight)).join(' → '))} kg</span>` : '')
+      : '<span class="muted">Not done yet</span>'}</span>`;
+  }).join('');
+  openSheet(`${sheetHead(m.name)}
+    ${ph(m, 'big-photo')}
+    ${m.credit ? `<p class="note">${esc(m.credit)}</p>` : ''}
+    <div class="kv"><span>Type</span><span>${esc([m.category, sub(m)].filter(Boolean).join(' · '))}</span>${lines}</div>
+    ${href ? `<a class="btn lime" href="${esc(href)}" target="_blank" rel="noopener">How-to video ${icon('arrow', 18)}</a>` : ''}
+    <label class="field"><span>Name</span><input data-item-id="${m.id}" data-item-field="name" value="${esc(m.name)}"></label>
+    <label class="field"><span>Category</span><select data-item-id="${m.id}" data-item-field="category">
+      ${gym.CATEGORIES.map((c) => `<option ${c === m.category ? 'selected' : ''}>${c}</option>`).join('')}</select></label>
+    <label class="btn soft">${m.photo ? 'Change photo' : 'Add a photo'}<input type="file" accept="image/*" data-photo-for="${m.id}" hidden></label>
+    <button class="btn danger" data-act="machine-delete" data-id="${m.id}">Delete machine</button>`);
+}
+
+async function addPhoto(file, machineId) {
+  toast('Saving photo…');
+  try {
+    const ref = await data.savePhoto(await readPhoto(file));
+    data.patch(machineId, { photo: ref });
+    toast(ref.startsWith('local-') ? 'Photo saved here. It goes to Drive when connected.' : 'Photo saved to Drive.');
+  } catch (e) {
+    toast(e.message);
+  }
+}
+
+// ---------------------------------------------------------------- the picker
+
+// Whole-screen, white: search, category chips, a photo grid. onPick(machineId).
+export function openPicker(title, onPick) {
+  let pc = 'All', pq = '';
+  const grid = () => {
+    const list = gym.machines().filter((m) => matches(m, pq, pc));
+    return list.length ? list.map((m) => `<button data-pick="${m.id}">${ph(m)}<b>${esc(m.name)}</b></button>`).join('')
+      : `<p class="muted">${gym.machines().length ? 'No machines match.' : 'No machines yet. Add them in Settings.'}</p>`;
+  };
+  openSheet(`${sheetHead(title)}
+    <label class="search">${icon('search', 18, 2.2)}<span class="sr">Search machines</span><input type="search" id="pick-q" placeholder="Search machines" autocomplete="off"></label>
+    <div class="chips" id="pick-chips">${chips(pc, 'pick-cat')}</div>
+    <div class="pick-grid" id="pick-grid">${grid()}</div>`, { white: true, full: true }, (root) => {
+    const g = root.querySelector('#pick-grid');
+    const redraw = () => { g.innerHTML = grid(); hydratePhotos(g); };
+    root.querySelector('#pick-q').addEventListener('input', (ev) => { pq = ev.target.value.trim(); redraw(); });
+    root.querySelector('#pick-chips').addEventListener('click', (ev) => {
+      const b = ev.target.closest('[data-c]');
+      if (!b) return;
+      ev.stopPropagation();
+      pc = b.dataset.c;
+      root.querySelector('#pick-chips').innerHTML = chips(pc, 'pick-cat');
+      redraw();
+    });
+    g.addEventListener('click', (ev) => {
+      const b = ev.target.closest('[data-pick]');
+      if (!b) return;
+      closeSheet();
+      onPick(b.dataset.pick);
+    });
+  });
+}
+
+// ---------------------------------------------------------------- actions
+
+export const screens = {
+  machines: {
+    render: machinesScreen,
+    after(root) {
+      const s = root.querySelector('#m-search');
+      if (s) s.addEventListener('input', () => {
+        query = s.value.trim();
+        const t = root.querySelector('#m-tiles');
+        t.innerHTML = tiles();
+        hydratePhotos(t);
+      });
+    },
+  },
+};
+
+export const actions = {
+  cat(el) { cat = el.dataset.c; },
+  machine(el) { openMachine(el.dataset.id); return false; },
+  'machine-new'() {
+    openSheet(`${sheetHead('Add a machine')}
+      <form data-form="machine-new" class="stack">
+        <label class="btn soft">Take or pick a photo<input type="file" name="photo" accept="image/*" capture="environment" hidden></label>
+        <p class="note" id="mn-file"></p>
+        <label class="field"><span>Name</span><input name="name" placeholder="e.g. Cable crossover" autocomplete="off" required></label>
+        <label class="field"><span>Category</span><select name="category">${gym.CATEGORIES.map((c) => `<option>${c}</option>`).join('')}</select></label>
+        <button class="btn lime">Save machine</button></form>`, {}, (root) => {
+      const f = root.querySelector('input[name=photo]');
+      f.addEventListener('change', () => { root.querySelector('#mn-file').textContent = f.files[0] ? 'Photo: ' + f.files[0].name : ''; });
+    });
+    return false;
+  },
+  'machine-delete'(el) {
+    const id = el.dataset.id;
+    const n = gym.sets().filter((s) => s.machineId === id).length;
+    const inPrograms = gym.programs().filter((p) => (p.steps || []).some((s) => s.machineId === id)).length;
+    if (n) { alert(`This machine has ${n} saved sets in the log, so it is kept.`); return false; }
+    if (!confirm(`Delete this machine?${inPrograms ? ` It is also taken out of ${inPrograms} program${inPrograms > 1 ? 's' : ''}.` : ''}`)) return false;
+    for (const p of gym.programs()) if ((p.steps || []).some((s) => s.machineId === id)) data.patch(p.id, { steps: p.steps.filter((s) => s.machineId !== id) });
+    data.remove(id);
+    closeSheet();
+  },
+};
+
+export const forms = {
+  async 'machine-new'(f) {
+    const name = f.name.value.trim();
+    if (!name) return;
+    const file = f.photo.files[0];
+    const m = data.put({ id: gym.uid(), kind: 'machine', name, category: f.category.value, code: '', brand: '', note: '', howTo: '', credit: '', photo: '' });
+    closeSheet();
+    if (location.hash !== '#machines') go('#machines');
+    if (file) await addPhoto(file, m.id);
+  },
+};
+
+export function onChange(el) {
+  if (el.matches('[data-photo-for]') && el.files[0]) { addPhoto(el.files[0], el.dataset.photoFor); return true; }
+  return false;
+}

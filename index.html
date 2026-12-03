@@ -3,42 +3,30 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#15171C">
+  <meta name="theme-color" content="#0E0F11">
   <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Gym">
   <title>Gym</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icon-180.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Space+Grotesk:wght@500;700&amp;display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
-  <script src="js/theme.js"></script>
 </head>
 <body>
-  <header class="top">
-    <a href="#today" class="brand">Gym</a>
-    <span id="sync-dot" class="sync-dot" title="Not connected to Google Drive"></span>
-    <a href="#settings" class="gear" data-tab="settings" aria-label="Settings">⚙</a>
-  </header>
-
-  <!-- tabs at the bottom on a phone, a sidebar on a computer -->
-  <nav class="nav">
-    <a href="#today" data-tab="today"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg><span>Today</span></a>
-    <a href="#routines" data-tab="routines"><svg viewBox="0 0 24 24"><path d="M5 5h14v2H5zM5 11h14v2H5zM5 17h9v2H5z"/></svg><span>Routines</span></a>
-    <a href="#library" data-tab="library"><svg viewBox="0 0 24 24"><path d="M3 9h3v6H3zM18 9h3v6h-3zM6 10.5h2v3H6zM16 10.5h2v3h-2zM8 11.25h8v1.5H8z"/></svg><span>Library</span></a>
-    <a href="#progress" data-tab="progress"><svg viewBox="0 0 24 24"><path d="M4 20V10h3v10zM10.5 20V4h3v16zM17 20v-7h3v7z"/></svg><span>Progress</span></a>
-  </nav>
-
   <main id="main"></main>
 
-  <button id="rest" class="rest" hidden></button>
+  <nav class="tabs" id="tabs" aria-label="Main"><div>
+    <a href="#home" data-tab="home"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9v6M6 7v10M18 7v10M21 9v6M6 12h12"/></svg>Train</a>
+    <a href="#log" data-tab="log"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19V9M10 19V5M16 19v-7M21 19H3"/></svg>Log</a>
+    <a href="#machines" data-tab="machines"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>Machines</a>
+  </div></nav>
+
   <div id="toast" class="toast" role="status" hidden></div>
-  <div id="tip" class="tip" hidden></div>
-  <div id="sheet" class="sheet-bg" hidden>
-    <div class="sheet" role="dialog" aria-modal="true">
-      <button class="icon quiet close" data-close-sheet aria-label="Close">✕</button>
-      <div id="sheet-body"></div>
-    </div>
-  </div>
+  <div id="sheet" class="sheet-bg" hidden><div id="sheet-body" class="sheet" role="dialog" aria-modal="true"></div></div>
 
   <script type="module" src="js/app.js"></script>
 </body>

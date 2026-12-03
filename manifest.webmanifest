@@ -1,12 +1,12 @@
 {
   "name": "Gym",
   "short_name": "Gym",
-  "description": "Ebbe's gym app",
+  "description": "Training log for two, with machine photos",
   "start_url": ".",
   "scope": ".",
   "display": "standalone",
-  "background_color": "#15171C",
-  "theme_color": "#15171C",
+  "background_color": "#0E0F11",
+  "theme_color": "#0E0F11",
   "icons": [
     { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
     { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },

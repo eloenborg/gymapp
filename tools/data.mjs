@@ -17,10 +17,10 @@
 //   node tools/data.mjs photos        every machine photo -> $DIR/photos/<id>.jpg (look at them with the Read tool)
 //   node tools/data.mjs file-get ID   one photo -> $DIR/photos/, prints its path
 //
-// What the items are: js/gym.js (person, equipment, exercise, routine, session, set).
-// To build a routine from one found online: pull, look at the machines
-// (photos and names), make missing exercises (linked by equipmentId), then
-// push one routine item whose steps use those exercise ids.
+// What the items are: js/gym.js (person, machine, program, session, set).
+// To build a program from a routine found online: pull, match each exercise
+// to a machine item, then push one program item whose steps use those ids.
+// Photos are private: they go to $DIR/photos, never into the repo.
 //
 // Push sends whole items. Start from the copy in workspace.json, change what
 // you need, and keep id and kind. updatedAt is set here, newer than the copy
@@ -136,16 +136,16 @@ switch (cmd) {
   }
 
   case 'file-get': {
-    if (!a1) fail('file-get needs the photo id (the "photo" field of an equipment item).');
+    if (!a1) fail('file-get needs the photo id (the "photo" field of a machine item).');
     print(await getPhoto(a1));
     break;
   }
 
   case 'photos': {
     const j = await call({ action: 'pull', since: 0 });
-    const eqs = j.items.filter((it) => it.kind === 'equipment' && !it.deleted && it.photo && !String(it.photo).startsWith('local-'));
+    const eqs = j.items.filter((it) => it.kind === 'machine' && !it.deleted && it.photo && !String(it.photo).startsWith('local-'));
     const out = [];
-    for (const e of eqs) out.push({ equipment: e.name, equipmentId: e.id, ...(await getPhoto(e.photo)) });
+    for (const e of eqs) out.push({ machine: e.name, machineId: e.id, ...(await getPhoto(e.photo)) });
     print(out);
     break;
   }

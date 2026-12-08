@@ -210,6 +210,9 @@ input, select, textarea { font: inherit; }
 .dots button { width: 30px; height: 36px; padding: 0; border: 0; background: transparent; display: flex; align-items: center; justify-content: center; }
 .dot { width: 14px; height: 14px; border-radius: 999px; border: 2px solid currentColor; background: #fff; pointer-events: none; }
 .dot.on { background: currentColor; }
+.winput { width: 3.4em; border: 0; border-bottom: 2px solid currentColor; background: transparent; padding: 0; font-family: var(--head); font-weight: 700; font-size: 30px; line-height: 1; color: var(--w-text); outline: none; text-align: inherit; }
+.setline { border: 0; background: rgba(255,255,255,.85); border-radius: 8px; padding: 3px 8px; font-size: 12px; font-weight: 600; color: var(--w-muted); max-width: 170px; text-align: inherit; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.entry-col .setline { background: var(--w-soft); align-self: flex-start; max-width: 100%; }
 .train-hint { padding: 20px 20px 8px; font-size: 13px; color: var(--w-muted); text-align: center; }
 
 /* live session */
@@ -244,6 +247,9 @@ input, select, textarea { font: inherit; }
 .step button svg { pointer-events: none; }
 .step .v { display: flex; align-items: baseline; gap: 2px; }
 .step .v b { font-family: var(--head); font-size: 24px; }
+.step .v .vin { width: 3.6em; border: 0; border-bottom: 2px solid var(--w-line); background: transparent; padding: 0 0 1px; font-family: var(--head); font-weight: 700; font-size: 22px; text-align: center; color: var(--w-text); outline: none; }
+.step .v .vin:focus { border-bottom-color: var(--w-text); }
+.pace { display: block; font-size: 11px; color: var(--w-muted); }
 .step .v span { font-size: 12px; color: var(--w-muted); }
 .live-empty { padding: 40px 20px 10px; text-align: center; color: var(--w-muted); }
 .live-next { padding: 16px 20px 24px; }
@@ -298,6 +304,11 @@ input, select, textarea { font: inherit; }
 .pick-grid .ph { width: 100%; height: 120px; }
 .pick-grid b { font-size: 14px; font-weight: 600; line-height: 1.25; }
 .sheet .chips { margin: 0 -20px; }
+.setting-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.setting-row b { min-width: 7em; font-size: 15px; }
+.setting-row .chip { height: 36px; padding: 0 12px; }
+.setting-row .x { margin-left: auto; width: 40px; height: 40px; border: 0; background: transparent; color: var(--muted); }
+.setting-input { height: 46px; padding: 0 12px; border: 1px solid var(--line2); border-radius: 12px; background: var(--card); color: var(--text); font-size: 16px; }
 .kv { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; font-size: 15px; }
 .kv > span:nth-child(odd) { color: var(--muted); }
 .edit-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }

@@ -2,14 +2,17 @@
 //
 // Item kinds (all synced through js/data.js, all on Ebbe's Drive):
 //   person   { name, order }                 who trains; the first two get the blue and orange colours
-//   machine  { code, name, category, brand, note, howTo, photo, credit, catalogId }
+//   machine  { code, name, category, brand, note, howTo, photo, credit, catalogId,
+//              log: 'weight' | 'distance' | 'reps' | 'cardio' (what a set records, see LOGS),
+//              settings: ['Seat height', ...] (names; each person's values are a setup item) }
 //              a machine or exercise at the gym. photo = Drive file id of its picture.
 //   program  { name, author, steps: [{ machineId, sets, reps, w: { personId: kg } }] }
 //              author = a person id, or 'trainer'
 //   session  { date: 'YYYY-MM-DD', startedAt, endedAt, mode: 'program' | 'live',
 //              programId, programName, machines: [ids in order], people: [ids],
 //              w: { machineId: { personId: kg } } }   (today's weights, before a set is saved)
-//   set      { sessionId, machineId, personId, n, weight, reps, at }
+//   set      { sessionId, machineId, personId, n, weight, reps, dist (m), secs, at }
+//   setup    { id: 'setup-<machineId>-<personId>', machineId, personId, values: { 'Seat height': '4' } }
 //   settings { id: 'settings', gymName }
 //
 // Sets are items of their own, so two phones can log the same session at once.
@@ -64,6 +67,84 @@ export function slot(personId) {
 // The two people a training screen shows side by side.
 export const pair = () => people().slice(0, 2);
 
+// ---------------------------------------------------------------- what a set records
+
+// "Logged as": the fields a machine's sets have. weight is the default.
+export const LOGS = {
+  weight: { label: 'kg × reps', fields: ['weight', 'reps'], main: 'weight' },
+  distance: { label: 'kg + metres', fields: ['weight', 'dist'], main: 'weight' },
+  reps: { label: 'Reps only', fields: ['reps'], main: 'reps' },
+  cardio: { label: 'Distance + time', fields: ['dist', 'secs'], main: 'dist' },
+};
+export const FIELD = {
+  weight: { label: 'kg', unit: 'kg', step: 2.5 },
+  reps: { label: 'reps', unit: 'reps', step: 1 },
+  dist: { label: 'metres', unit: 'm', step: 10 },
+  secs: { label: 'time', unit: '', step: 15 },
+};
+export const logOf = (m) => (m && LOGS[m.log] ? m.log : 'weight');
+export const fieldsOf = (m) => LOGS[logOf(m)].fields;
+export const mainOf = (m) => LOGS[logOf(m)].main;
+export const stepOf = (m, f) => (f === 'dist' && logOf(m) === 'cardio' ? 50 : FIELD[f].step);
+
+export function mmss(secs) {
+  const s = Math.round(secs || 0);
+  return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+}
+// '1:30', '1.30', '90' -> seconds
+export function parseTime(v) {
+  const t = String(v ?? '').trim().replace(',', '.');
+  const m = /^(\d+)[:.](\d{1,2})$/.exec(t);
+  if (m) return Number(m[1]) * 60 + Number(m[2]);
+  return num(t);
+}
+export const fmtDist = (m) => (m >= 1000 ? kg(Math.round(m / 10) / 100) + ' km' : kg(m) + ' m');
+
+// One field's value for showing: '52,5' (kg), '10', '300 m', '1:05'.
+export const fmtField = (f, v) => (f === 'secs' ? mmss(v) : f === 'dist' ? fmtDist(v || 0) : kg(v || 0));
+
+// One set, as short as it can be: 50×10 · 110 kg · 20 m · 10 reps · 300 m in 1:05.
+export function fmtSet(st, m) {
+  const log = logOf(m);
+  if (log === 'distance') return (st.weight ? kg(st.weight) + ' kg · ' : '') + (st.dist ? fmtDist(st.dist) : '– m');
+  if (log === 'reps') return (st.reps || 0) + ' reps' + (st.weight ? ' + ' + kg(st.weight) + ' kg' : '');
+  if (log === 'cardio') {
+    const parts = [st.dist ? fmtDist(st.dist) : '', st.secs ? mmss(st.secs) : ''].filter(Boolean);
+    return parts.length ? parts.join(' in ') : 'done';
+  }
+  return kg(st.weight) + '×' + (st.reps || 0);
+}
+export const fmtSets = (xs, m) => xs.map((x) => fmtSet(x, m)).join(' · ') + (logOf(m) === 'weight' && xs.length ? ' kg' : '');
+
+// Time per 500 m, for cardio sets with both distance and time.
+export const pace = (st) => (st.dist && st.secs ? mmss((st.secs / st.dist) * 500) + ' /500 m' : '');
+
+// A trend as text: '50 → 52,5 → 55 kg', '200 → 300 m'.
+export function fmtTrend(t, m) {
+  const f = mainOf(m);
+  if (!t.length) return '–';
+  if (f === 'dist') return t.map((z) => kg(z.value)).join(' → ') + ' m';
+  return t.map((z) => kg(z.value)).join(' → ') + (f === 'weight' ? ' kg' : ' reps');
+}
+
+// ---------------------------------------------------------------- settings per machine
+
+export const setupId = (machineId, personId) => 'setup-' + machineId + '-' + personId;
+export const setupOf = (machineId, personId) => (data.get(setupId(machineId, personId)) || {}).values || {};
+export function setSetting(machineId, personId, name, value) {
+  const id = setupId(machineId, personId);
+  const values = { ...setupOf(machineId, personId), [name]: String(value ?? '').trim() };
+  if (!values[name]) delete values[name];
+  return data.put({ id, kind: 'setup', machineId, personId, values });
+}
+// 'Seat 4 · Leg pad 6' for a person on a machine; '' when it has no settings.
+export function settingsLine(m, personId) {
+  const names = (m && m.settings) || [];
+  if (!names.length) return '';
+  const v = setupOf(m.id, personId);
+  return names.map((n) => `${n} ${v[n] || '–'}`).join(' · ');
+}
+
 // ---------------------------------------------------------------- numbers
 
 export function num(v) {
@@ -71,7 +152,14 @@ export function num(v) {
   return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : 0;
 }
 export const kg = (n) => (n % 1 ? String(Math.round(n * 10) / 10).replace('.', ',') : String(n || 0));
-export const target = (step) => (step ? `${step.sets || 3} × ${step.reps || 10}` : '');
+// A program step's target: '3 × 10 reps', '3 × 20 m', '300 m in 1:30'.
+export function target(step, m) {
+  if (!step) return '';
+  const log = logOf(m), sets = step.sets || 3;
+  if (log === 'distance') return `${sets} × ${fmtDist(step.dist || 20)}`;
+  if (log === 'cardio') return [step.dist ? fmtDist(step.dist) : '', step.secs ? mmss(step.secs) : ''].filter(Boolean).join(' in ') || `${sets} rounds`;
+  return `${sets} × ${step.reps || 10} reps`;
+}
 
 // ---------------------------------------------------------------- what happened before
 
@@ -87,31 +175,43 @@ export function lastTime(machineId, personId, beforeSessionId) {
   return null;
 }
 
-// Heaviest weight per session for one machine and person, oldest first.
+// The best of the machine's main number (kg, reps or metres) per session for
+// one person, oldest first: [{ date, value, weight }].
 export function trend(machineId, personId) {
+  const f = mainOf(data.get(machineId));
   const out = new Map();
   for (const st of sets()) {
     if (st.machineId !== machineId || st.personId !== personId) continue;
     const s = data.get(st.sessionId);
     if (!s) continue;
+    const v = st[f] || 0;
     const cur = out.get(s.id);
-    if (!cur || st.weight > cur.weight) out.set(s.id, { date: s.date, weight: st.weight, reps: st.reps });
+    if (!cur || v > cur.value) out.set(s.id, { date: s.date, value: v, weight: st.weight || 0 });
   }
   return [...out.values()].sort((a, b) => a.date.localeCompare(b.date));
 }
 
-// The weight to show for a person on a machine in a session: today's (if
-// changed), else the last set saved today, else last time's heaviest, else
-// the program's starting weight.
-export function weightFor(session, machineId, personId, step) {
+const STEP_KEY = { reps: 'reps', dist: 'dist', secs: 'secs' };
+
+// The value to show for one field (default: the machine's main number) for a
+// person on a machine in a session. The main number: today's (if changed),
+// else the last set saved today, else last time's best, else the program's
+// starting weight. Other fields: the program's target, else last time's.
+export function valueFor(session, machineId, personId, step, field) {
+  const m = data.get(machineId);
+  const f = field || mainOf(m);
+  const main = f === mainOf(m);
   const today_ = ((session.w || {})[machineId] || {})[personId];
-  if (today_ != null) return today_;
+  if (main && today_ != null) return today_;
   const mine = setsOf(session.id).filter((x) => x.machineId === machineId && x.personId === personId);
-  if (mine.length) return mine[mine.length - 1].weight;
+  if (mine.length && mine[mine.length - 1][f]) return mine[mine.length - 1][f];
+  if (!main && step && step[STEP_KEY[f]]) return step[STEP_KEY[f]];
   const last = lastTime(machineId, personId, session.id);
-  if (last) return Math.max(...last.sets.map((x) => x.weight || 0));
-  return step && step.w && step.w[personId] != null ? step.w[personId] : 0;
+  if (last) return main ? Math.max(...last.sets.map((x) => x[f] || 0)) : last.sets[last.sets.length - 1][f] || 0;
+  if (f === 'weight') return step && step.w && step.w[personId] != null ? step.w[personId] : 0;
+  return { reps: 10, dist: logOf(m) === 'cardio' ? 500 : 20, secs: 0 }[f] || 0;
 }
+export const weightFor = (session, machineId, personId, step) => valueFor(session, machineId, personId, step);
 
 // ---------------------------------------------------------------- making things
 
@@ -135,8 +235,14 @@ export function startLive() {
   });
 }
 
-export function saveSet(sessionId, machineId, personId, n, weight, reps) {
-  return data.put({ id: uid(), kind: 'set', sessionId, machineId, personId, n, weight: num(weight), reps: Math.round(num(reps)), at: Date.now() });
+export function saveSet(sessionId, machineId, personId, n, weight, reps, extra = {}) {
+  return data.put({ id: uid(), kind: 'set', sessionId, machineId, personId, n, weight: num(weight), reps: Math.round(num(reps)),
+    dist: num(extra.dist), secs: Math.round(num(extra.secs)), at: Date.now() });
+}
+
+// Saves a set with every field the machine logs, from { weight, reps, dist, secs }.
+export function saveSetValues(sessionId, machineId, personId, n, v) {
+  return saveSet(sessionId, machineId, personId, n, v.weight, v.reps, { dist: v.dist, secs: v.secs });
 }
 
 export function deleteSession(id) {
@@ -161,7 +267,8 @@ export function programFromSession(sessionId, name, author = 'trainer') {
     const reps = mode(xs.map((x) => x.reps)) || 10;
     const w = {};
     for (const x of xs) w[x.personId] = Math.max(w[x.personId] || 0, x.weight || 0);
-    return { machineId: mid, sets: ns.size || 3, reps, w };
+    const dist = mode(xs.map((x) => x.dist || 0)) || 0, secs = mode(xs.map((x) => x.secs || 0)) || 0;
+    return { machineId: mid, sets: ns.size || 3, reps, w, ...(dist ? { dist } : {}), ...(secs ? { secs } : {}) };
   });
   return data.put({ id: uid(), kind: 'program', name, author, steps, order: programs().length });
 }
@@ -202,8 +309,69 @@ export function addCatalog(list) {
     data.put({
       id, kind: 'machine', catalogId: c.id, code: /^\d/.test(c.id) ? c.id : '', name: c.name, category: c.category,
       brand: c.brand || '', note: c.note || '', howTo: c.howTo || '', credit: c.credit || '', photoFile: c.photoFile || '', photo: '',
+      log: c.log || 'weight', settings: c.settings || [],
     }, { asDefault: true });
     added++;
   }
   return added;
+}
+
+// ---------------------------------------------------------------- one-time fixes
+
+// After the first two trainer sessions (4 and 7 Dec 2026), agreed with Ebbe:
+// rename the machines added at the gym, set how each one logs, add the
+// settings named, and convert the sets logged before distance and time
+// existed. Runs once, on the first device that has the data; an item marks
+// it done for every device. Returns true when it changed something.
+export const FIX_TRAINER = 'fix-2026-12-trainer-sessions';
+
+export function runTrainerFix() {
+  if (data.get(FIX_TRAINER)) return false;
+  const byName = (n) => machines().find((m) => m.name.trim().toLowerCase() === n.toLowerCase());
+  const renames = [
+    ['Glute Drive (by Nautilus)', { name: 'Glute Drive', category: 'Glutes', brand: 'Nautilus' }],
+    // Two machines in the app, though it is one machine at the gym.
+    ['Abduction', { name: 'Hip Abduction (legs outward)', category: 'Glutes', settings: ['Start width'] }],
+    ['Adduction', { name: 'Hip Adduction (legs inward)', category: 'Legs', settings: ['Start width'] }],
+    ['Cable to chest pull', { name: 'Kneeling Cable Pulldown', category: 'Back', settings: ['Pulley height'] }],
+    ['Plate Loaded Chest Pull', { name: 'Plate-Loaded Lat Pulldown', category: 'Back' }],
+    ['Chest push', { name: 'Plate-Loaded Chest Press', category: 'Chest' }],
+    ['Push ups', { name: 'Incline Push-ups', category: 'Chest', log: 'reps', settings: ['Bar height'] }],
+    ['TRX Mountain Climber/Crunch', { category: 'Core', log: 'reps' }],
+    ['Crosstrainer', { name: 'Cross Trainer', category: 'Cardio', log: 'cardio', settings: ['Level'] }],
+    ['Farmer Carry', { category: 'Functional', log: 'distance' }],
+  ];
+  const found = {};
+  for (const [from, patch] of renames) {
+    const m = byName(from);
+    if (m) { found[from] = m.id; data.patch(m.id, patch); }
+  }
+  if (!Object.keys(found).length) return false;   // this device has no data yet
+
+  const catalog = {
+    ROW: { log: 'cardio', settings: ['Damper'] }, SKI: { log: 'cardio', settings: ['Damper'] }, AIRBIKE: { log: 'cardio' },
+    SLEDPUSH: { log: 'distance' }, SLEDPULL: { log: 'distance' }, PCRUNCH: { log: 'reps' },
+  };
+  for (const [cid, patch] of Object.entries(catalog)) {
+    const m = data.get(catalogItemId(cid));
+    if (m && (!m.log || m.log === 'weight')) data.patch(m.id, patch);
+  }
+
+  const setsOn = (id) => (id ? sets().filter((x) => x.machineId === id) : []);
+  // Farmer Carry "25 × 5": 25 kg in each hand, 5 = 50 metres.
+  for (const x of setsOn(found['Farmer Carry'])) if (!x.dist && x.reps) data.patch(x.id, { dist: x.reps * 10, reps: 0 });
+  // Rowing "30 × 1": 300 metres, one set.
+  for (const x of setsOn(catalogItemId('ROW'))) if (!x.dist && x.weight) data.patch(x.id, { dist: x.weight * 10, weight: 0, reps: 0 });
+  // Sled Push "110 × 1": 110 kg, one set; the distance was not logged.
+  for (const x of setsOn(catalogItemId('SLEDPUSH'))) if (x.reps === 1) data.patch(x.id, { reps: 0 });
+  // Cross trainer "0 × 1": done, no numbers.
+  for (const x of setsOn(found['Crosstrainer'])) if (!x.weight && x.reps === 1) data.patch(x.id, { reps: 0 });
+  // Push-ups: the "kg" was the bar height; 7,5 meant the bar sat at 8.
+  for (const x of setsOn(found['Push ups'])) {
+    if (!x.weight) continue;
+    setSetting(found['Push ups'], x.personId, 'Bar height', x.weight === 7.5 ? '8' : kg(x.weight));
+    data.patch(x.id, { weight: 0 });
+  }
+  data.put({ id: FIX_TRAINER, kind: 'fix', at: Date.now() });
+  return true;
 }

@@ -391,7 +391,11 @@
    "category": "Cardio",
    "note": "Cardio",
    "photoFile": "rowing.jpg",
-   "howTo": "https://www.youtube.com/results?search_query=rowing+machine+technique"
+   "howTo": "https://www.youtube.com/results?search_query=rowing+machine+technique",
+   "log": "cardio",
+   "settings": [
+    "Damper"
+   ]
   },
   {
    "id": "SKI",
@@ -400,7 +404,11 @@
    "note": "Cardio",
    "photoFile": "ski.jpg",
    "howTo": "https://www.youtube.com/results?search_query=ski+erg+technique",
-   "credit": "Photo: Kiet Le, CC BY 2.0 (Wikimedia Commons)"
+   "credit": "Photo: Kiet Le, CC BY 2.0 (Wikimedia Commons)",
+   "log": "cardio",
+   "settings": [
+    "Damper"
+   ]
   },
   {
    "id": "AIRBIKE",
@@ -408,7 +416,8 @@
    "category": "Cardio",
    "note": "Cardio · photo to add",
    "photoFile": "air_bike_placeholder.jpg",
-   "howTo": "https://www.youtube.com/results?search_query=air+bike+technique"
+   "howTo": "https://www.youtube.com/results?search_query=air+bike+technique",
+   "log": "cardio"
   },
   {
    "id": "SLAM",
@@ -440,7 +449,8 @@
    "category": "Functional",
    "note": "Functional",
    "photoFile": "sled_push.jpg",
-   "howTo": "https://www.youtube.com/results?search_query=sled+push+technique"
+   "howTo": "https://www.youtube.com/results?search_query=sled+push+technique",
+   "log": "distance"
   },
   {
    "id": "SLEDPULL",
@@ -448,7 +458,8 @@
    "category": "Functional",
    "note": "Functional",
    "photoFile": "sled_pull.jpg",
-   "howTo": "https://www.youtube.com/results?search_query=sled+rope+pull+technique"
+   "howTo": "https://www.youtube.com/results?search_query=sled+rope+pull+technique",
+   "log": "distance"
   },
   {
    "id": "PCRUNCH",
@@ -456,7 +467,8 @@
    "category": "Core",
    "note": "On a mat · feet interlocked",
    "photoFile": "partner_crunches.jpg",
-   "howTo": "https://www.youtube.com/results?search_query=partner+sit+ups+feet+locked+technique"
+   "howTo": "https://www.youtube.com/results?search_query=partner+sit+ups+feet+locked+technique",
+   "log": "reps"
   },
   {
    "id": "DBPLANK",

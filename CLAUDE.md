@@ -10,7 +10,9 @@ Read this at the start of every session.
 - Live at https://eloenborg.github.io/gymapp/ (GitHub Pages). Every push to `main` is checked by `tests/run.mjs` and published by `.github/workflows/pages.yml`.
 - What it does: Ebbe and his training partner use it at the gym. Train tab (next program, live session, programs), Today's training (one long white list of machine photos with both people's weights and set dots), Live session with the trainer (pick the next machine, save sets for both), a rest timer per person, Log (sessions, and weights per machine), Machines (photo archive), and a program builder.
 - **The design is the reference.** It was made in another Claude conversation; the files are in the Claude project "Gym App" (`design/Main.dc.html` holds every screen and its logic; `design/requirements.md`; `design/handover-README.md`). They are not in this repo because they name the gym and people. Match its look: dark browsing screens (#0E0F11, cards #1A1C20, lime #C8F25A), white training screens, person 1 blue #1D4ED8 and person 2 orange #C2410C (lighter #6EA8FF / #FFA552 on dark), Space Grotesk headings and Inter text, large photos, large touch targets.
-- The model is described at the top of `js/gym.js` (person, machine, program, session, set, settings). Sets are separate items so two phones can log the same session at once.
+- The model is described at the top of `js/gym.js` (person, machine, program, session, set, setup, settings). Sets are separate items so two phones can log the same session at once.
+- Each machine has a "Logged as" type (`LOGS` in `js/gym.js`): kg × reps (default), kg + metres, reps only, or distance + time (pace per 500 m is worked out). Machine settings (seat height etc.) are names on the machine; each person's values are a `setup` item.
+- One-time data fixes live at the end of `js/gym.js` and run once after the first sync (an item marks them done).
 
 ## Rules for a public repo
 

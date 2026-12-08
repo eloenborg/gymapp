@@ -48,11 +48,13 @@ function workoutScreen(id) {
   const items = list.map((mid, i) => {
     const m = data.get(mid) || { name: 'Deleted machine' };
     const step = gym.stepFor(s, mid) || { sets: 3, reps: 10 };
+    const f = gym.mainOf(m), unit = gym.FIELD[f].unit, d = gym.stepOf(m, f);
     let allDone = ppl.length > 0;
     const blocks = ppl.map((p, pi) => {
-      const w = gym.weightFor(s, mid, p.id, step);
+      const w = gym.valueFor(s, mid, p.id, step);
       const key = mid + '|' + p.id;
       const on = editing === key;
+      const setLn = gym.settingsLine(m, p.id);
       const mine = all.filter((x) => x.machineId === mid && x.personId === p.id);
       const dots = Array.from({ length: step.sets || 3 }, (_, k) => {
         const n = k + 1;
@@ -61,10 +63,13 @@ function workoutScreen(id) {
         return `<button data-act="dot" data-m="${mid}" data-p="${p.id}" data-n="${n}" aria-label="${esc(p.name)}, ${esc(m.name)}, set ${n}${done ? ' done' : ''}"><span class="dot ${done ? 'on' : ''}"></span></button>`;
       }).join('');
       return `<div class="pblock ${pi ? 'right' : ''} ${pctx(p.id)}">
-        <button class="wbtn ${on ? 'on' : ''}" data-act="wedit" data-k="${key}" aria-label="Change ${esc(p.name)} weight for ${esc(m.name)}, now ${gym.kg(w)} kg">
-          <span class="nm">${esc(p.name)}</span><span class="w"><b>${gym.kg(w)}</b><span>kg</span></span></button>
-        ${on ? `<div class="pm"><button data-act="wstep" data-m="${mid}" data-p="${p.id}" data-d="-2.5" aria-label="Lower ${esc(p.name)} weight">${icon('minus', 16, 2.8)}</button>
-          <button data-act="wstep" data-m="${mid}" data-p="${p.id}" data-d="2.5" aria-label="Raise ${esc(p.name)} weight">${icon('plus', 16, 2.8)}</button></div>` : ''}
+        ${setLn ? `<button class="setline" data-act="setup" data-m="${mid}" data-p="${p.id}" aria-label="${esc(p.name)} settings: ${esc(setLn)}. Tap to change">${esc(setLn)}</button>` : ''}
+        ${on
+          ? `<div class="wbtn on"><span class="nm">${esc(p.name)}</span><span class="w"><input class="winput" data-winput data-m="${mid}" data-p="${p.id}" value="${gym.kg(w)}" inputmode="decimal" aria-label="${esc(p.name)} ${gym.FIELD[f].label} for ${esc(m.name)}"><span>${unit}</span></span></div>
+             <div class="pm"><button data-act="wstep" data-m="${mid}" data-p="${p.id}" data-d="${-d}" aria-label="Lower ${esc(p.name)} ${gym.FIELD[f].label}">${icon('minus', 16, 2.8)}</button>
+             <button data-act="wstep" data-m="${mid}" data-p="${p.id}" data-d="${d}" aria-label="Raise ${esc(p.name)} ${gym.FIELD[f].label}">${icon('plus', 16, 2.8)}</button></div>`
+          : `<button class="wbtn" data-act="wedit" data-k="${key}" aria-label="Change ${esc(p.name)} ${gym.FIELD[f].label} for ${esc(m.name)}, now ${gym.kg(w)} ${unit}">
+             <span class="nm">${esc(p.name)}</span><span class="w"><b>${gym.kg(w)}</b><span>${unit}</span></span></button>`}
         <div class="dots">${dots}</div></div>`;
     }).join('');
     if (allDone) complete++;
@@ -73,7 +78,7 @@ function workoutScreen(id) {
         ${safeHref(m.howTo) ? `<span class="play">${playIcon}</span>` : ''}</a>
       <div class="ex-title"><b>${esc(m.name)}</b>${allDone ? `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#15803D" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Done"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>` : ''}
         <span class="pos">${i + 1} of ${list.length}</span></div>
-      <span class="ex-target">${esc(gym.target(step))} reps</span>
+      <span class="ex-target">${esc(gym.target(step, m))}</span>
       ${m.credit ? `<span class="credit">${esc(m.credit)}</span>` : ''}
       <div class="ex-people">${blocks}</div></article>`;
   }).join('');
@@ -85,7 +90,7 @@ function workoutScreen(id) {
       <span class="right">${complete} of ${list.length} done</span></div>
     ${ppl.length ? '' : `<p class="live-empty">Add the two of you in Settings to log sets.</p>`}
     <div>${items}</div>
-    <div class="train-hint">Tap a machine for its how-to video. Tap a weight to change it.</div>
+    <div class="train-hint">Tap a machine for its how-to video. Tap a weight to type or step it.</div>
     ${foot(s.endedAt
       ? `<button class="btn dark" data-act="reopen">Saved in the log · Reopen</button>`
       : `<button class="btn dark" data-act="finish">Finish workout</button>`)}
@@ -94,24 +99,39 @@ function workoutScreen(id) {
 
 // ---------------------------------------------------------------- live session
 
+// What is typed in the set entry, per person and field: d[personId][field].
+// Starts from the previous set today, else last time's last set, else the
+// program step, else a sensible default.
 function draftFor(s, mid) {
   const key = s.id + '|' + mid;
   if (drafts.has(key)) return drafts.get(key);
-  const d = { w: {}, r: {} };
+  const m = data.get(mid);
+  const d = {};
   const step = gym.stepFor(s, mid);
   gym.pair().forEach((p, pi) => {
     const mine = gym.setsOf(s.id).filter((x) => x.machineId === mid && x.personId === p.id);
     const prev = mine[mine.length - 1];
     const last = !prev && gym.lastTime(mid, p.id, s.id);
-    const lastSet = last && last.sets[last.sets.length - 1];
-    d.w[p.id] = prev ? prev.weight : lastSet ? lastSet.weight : step && step.w && step.w[p.id] != null ? step.w[p.id] : [20, 10][pi] ?? 10;
-    d.r[p.id] = prev ? prev.reps : lastSet ? lastSet.reps : step ? step.reps : 10;
+    const src = prev || (last && last.sets[last.sets.length - 1]) || null;
+    const def = { weight: [20, 10][pi] ?? 10, reps: (step && step.reps) || 10, dist: (step && step.dist) || (gym.logOf(m) === 'cardio' ? 500 : 20), secs: (step && step.secs) || 0 };
+    if (!src && step && step.w && step.w[p.id] != null) def.weight = step.w[p.id];
+    d[p.id] = {};
+    for (const f of gym.fieldsOf(m)) d[p.id][f] = src && src[f] ? src[f] : def[f];
   });
   drafts.set(key, d);
   return d;
 }
 
-const setLine = (xs) => xs.map((x) => gym.kg(x.weight) + '×' + x.reps).join(' · ');
+const setLine = (xs, m) => gym.fmtSets(xs, m);
+
+// One stepper in the set entry: − [typed value] +.
+function stepper(mid, p, f, v, m) {
+  const label = `${p.name} ${gym.FIELD[f].label}`;
+  const st = gym.stepOf(m, f);
+  return `<div class="step"><button data-act="draft" data-m="${mid}" data-p="${p.id}" data-f="${f}" data-d="${-st}" aria-label="Less ${esc(label)}">${icon('minus', 14, 3)}</button>
+    <span class="v"><input class="vin" id="d-${f}-${p.id}" data-draft data-m="${mid}" data-p="${p.id}" data-f="${f}" value="${f === 'secs' ? gym.mmss(v) : gym.kg(v)}" inputmode="${f === 'secs' ? 'text' : 'decimal'}" aria-label="${esc(label)}"><span>${gym.FIELD[f].unit}</span></span>
+    <button data-act="draft" data-m="${mid}" data-p="${p.id}" data-f="${f}" data-d="${st}" aria-label="More ${esc(label)}">${icon('plus', 14, 3)}</button></div>`;
+}
 
 function liveScreen(id) {
   const s = data.get(id);
@@ -127,7 +147,7 @@ function liveScreen(id) {
     const xs = all.filter((x) => x.machineId === mid);
     return `<button class="done-row" data-act="live-open" data-i="${i}">${ph(m)}
       <span class="txt"><span><b>${esc(m.name)}</b><small>Machine ${i + 1}</small></span>
-      ${ppl.map((p) => `<span class="line ${pctx(p.id)}">${esc(p.name)}: ${esc(setLine(xs.filter((x) => x.personId === p.id))) || '–'}</span>`).join('')}</span></button>`;
+      ${ppl.map((p) => `<span class="line ${pctx(p.id)}">${esc(p.name)}: ${esc(setLine(xs.filter((x) => x.personId === p.id), m)) || '–'}</span>`).join('')}</span></button>`;
   }).join('');
 
   let cur = '';
@@ -147,20 +167,16 @@ function liveScreen(id) {
         <div class="ex-title"><b>${esc(m.name)}</b><span class="pos">Machine ${curIdx + 1}</span></div>
         ${m.credit ? `<span class="credit">${esc(m.credit)}</span>` : ''}</div>
       <div class="from-log"><small>From your log · ${anyLast ? esc(fmtDay(anyLast.last.session.date, { day: 'numeric', month: 'short' })) : 'first time'}</small>
-        <span>${anyLast ? lasts.map(({ p, last }) => last ? `${esc(p.name)} ${esc(setLine(last.sets))} kg` : `${esc(p.name)} –`).join('&nbsp;&nbsp;·&nbsp;&nbsp;') : 'No sets saved on this machine yet.'}</span></div>
+        <span>${anyLast ? lasts.map(({ p, last }) => last ? `${esc(p.name)} ${esc(setLine(last.sets, m))}` : `${esc(p.name)} –`).join('&nbsp;&nbsp;·&nbsp;&nbsp;') : 'No sets saved on this machine yet.'}</span></div>
       <div class="sets-table">
         <div class="r h" style="grid-template-columns:${cols}"><span class="n">Set</span>${ppl.map((p) => `<span class="${pctx(p.id)}">${esc(p.name)}</span>`).join('')}</div>
         ${ns.map((n) => `<button class="r" style="grid-template-columns:${cols}" data-act="set-edit" data-m="${mid}" data-n="${n}" aria-label="Change set ${n}">
-          <span class="n">${n}</span>${ppl.map((p) => { const x = xs.find((y) => y.n === n && y.personId === p.id); return `<span>${x ? `<b>${gym.kg(x.weight)}</b> kg × ${x.reps}` : '–'}</span>`; }).join('')}</button>`).join('')}
+          <span class="n">${n}</span>${ppl.map((p) => { const x = xs.find((y) => y.n === n && y.personId === p.id); return `<span>${x ? esc(gym.fmtSet(x, m)) + (gym.pace(x) ? `<small class="pace">${gym.pace(x)}</small>` : '') : '–'}</span>`; }).join('')}</button>`).join('')}
       </div>
       <div class="entry"><b>Set ${nextN}</b>
-        <div class="entry-cols">${ppl.map((p) => `<div class="entry-col"><span class="nm ${pctx(p.id)}">${esc(p.name)}</span>
-          <div class="step"><button data-act="draft" data-m="${mid}" data-p="${p.id}" data-f="w" data-d="-2.5" aria-label="Lower ${esc(p.name)} weight">${icon('minus', 14, 3)}</button>
-            <span class="v"><b id="dw-${p.id}">${gym.kg(d.w[p.id])}</b><span>kg</span></span>
-            <button data-act="draft" data-m="${mid}" data-p="${p.id}" data-f="w" data-d="2.5" aria-label="Raise ${esc(p.name)} weight">${icon('plus', 14, 3)}</button></div>
-          <div class="step"><button data-act="draft" data-m="${mid}" data-p="${p.id}" data-f="r" data-d="-1" aria-label="Fewer reps for ${esc(p.name)}">${icon('minus', 14, 3)}</button>
-            <span class="v"><b id="dr-${p.id}">${d.r[p.id]}</b><span>reps</span></span>
-            <button data-act="draft" data-m="${mid}" data-p="${p.id}" data-f="r" data-d="1" aria-label="More reps for ${esc(p.name)}">${icon('plus', 14, 3)}</button></div></div>`).join('')}</div>
+        <div class="entry-cols">${ppl.map((p) => { const setLn = gym.settingsLine(m, p.id); return `<div class="entry-col"><span class="nm ${pctx(p.id)}">${esc(p.name)}</span>
+          ${setLn ? `<button class="setline" data-act="setup" data-m="${mid}" data-p="${p.id}" aria-label="${esc(p.name)} settings: ${esc(setLn)}. Tap to change">${esc(setLn)}</button>` : ''}
+          ${gym.fieldsOf(m).map((f) => stepper(mid, p, f, d[p.id][f], m)).join('')}</div>`; }).join('')}</div>
         <button class="btn dark" data-act="save-set" data-m="${mid}" data-n="${nextN}" ${ppl.length ? '' : 'disabled'}>Save set ${nextN}</button></div>
     </section>`;
   }
@@ -195,15 +211,28 @@ function showCurrent() {
 
 function editSet(mid, n) {
   const s = data.get(current());
+  const m = data.get(mid);
+  const fs = gym.fieldsOf(m);
   const xs = gym.setsOf(s.id).filter((x) => x.machineId === mid && x.n === n);
   openSheet(`${sheetHead(`${gym.machineName(mid)} · set ${n}`)}
     <form data-form="set-edit" data-m="${mid}" data-n="${n}" class="stack">
       ${gym.pair().map((p) => { const x = xs.find((y) => y.personId === p.id); return `<div class="edit-cols">
-        <label class="field"><span class="${pctx(p.id)}">${esc(p.name)} · kg</span><input name="w-${p.id}" inputmode="decimal" value="${x ? gym.kg(x.weight) : ''}"></label>
-        <label class="field"><span class="${pctx(p.id)}">reps</span><input name="r-${p.id}" inputmode="numeric" value="${x ? x.reps : ''}"></label></div>`; }).join('')}
-      <p class="note">Leave a person's reps empty if they skipped this set.</p>
+        ${fs.map((f, i) => `<label class="field"><span class="${pctx(p.id)}">${i ? '' : esc(p.name) + ' · '}${gym.FIELD[f].label}</span><input name="${f}-${p.id}" inputmode="${f === 'secs' ? 'text' : 'decimal'}" value="${x && x[f] ? (f === 'secs' ? gym.mmss(x[f]) : gym.kg(x[f])) : ''}"></label>`).join('')}</div>`; }).join('')}
+      <p class="note">Leave a person's fields empty if they skipped this set.</p>
       <button class="btn dark">Save</button>
       <button type="button" class="btn danger" data-act="set-delete" data-m="${mid}" data-n="${n}">Delete set ${n}</button></form>`, { white: true });
+}
+
+// ---------------------------------------------------------------- settings (seat height etc.)
+
+export function editSetup(mid, pid, white = true) {
+  const m = data.get(mid);
+  const v = gym.setupOf(mid, pid);
+  openSheet(`${sheetHead(`${gym.personName(pid)} · ${m.name}`)}
+    <form data-form="setup" data-m="${mid}" data-p="${pid}" class="stack">
+      ${(m.settings || []).map((n, i) => `<label class="field"><span>${esc(n)}</span><input name="s${i}" value="${esc(v[n] || '')}" autocomplete="off" ${i ? '' : 'autofocus'}></label>`).join('')}
+      <button class="btn ${white ? 'dark' : 'lime'}">Save</button>
+      <p class="note">Add or rename settings on the machine's sheet (Machines tab).</p></form>`, { white });
 }
 
 // ---------------------------------------------------------------- screens and actions
@@ -218,7 +247,13 @@ function keepAwake(on) {
 const trainScreen = (render) => ({
   white: true,
   render,
-  after(root, id) { rest.after(); const s = data.get(id); keepAwake(!!s && !s.endedAt); },
+  after(root, id) {
+    rest.after();
+    const s = data.get(id);
+    keepAwake(!!s && !s.endedAt);
+    const w = root.querySelector('[data-winput]');
+    if (w) { w.focus(); w.select(); }
+  },
   leave() { keepAwake(false); editing = ''; },
 });
 
@@ -230,10 +265,11 @@ export const screens = {
 export const actions = {
   ...rest.actions,
   wedit(el) { editing = editing === el.dataset.k ? '' : el.dataset.k; },
+  setup(el) { editSetup(el.dataset.m, el.dataset.p); return false; },
   wstep(el) {
     const s = data.get(current());
     const { m, p } = el.dataset;
-    const w = gym.weightFor(s, m, p, gym.stepFor(s, m));
+    const w = gym.valueFor(s, m, p, gym.stepFor(s, m));
     const next = Math.max(0, Math.round((w + Number(el.dataset.d)) * 100) / 100);
     const ww = { ...(s.w || {}) };
     ww[m] = { ...(ww[m] || {}), [p]: next };
@@ -246,24 +282,27 @@ export const actions = {
     if (x) data.remove(x.id);
     else {
       const step = gym.stepFor(s, m) || { reps: 10 };
-      gym.saveSet(s.id, m, p, n, gym.weightFor(s, m, p, step), step.reps || 10);
+      const vals = {};
+      for (const f of gym.fieldsOf(data.get(m))) vals[f] = gym.valueFor(s, m, p, step, f);
+      gym.saveSetValues(s.id, m, p, n, vals);
     }
   },
   draft(el) {
     const s = data.get(current());
     const d = draftFor(s, el.dataset.m);
     const { p, f } = el.dataset;
-    const v = (f === 'w' ? d.w : d.r);
-    v[p] = Math.max(f === 'w' ? 0 : 1, Math.round(((v[p] || 0) + Number(el.dataset.d)) * 100) / 100);
-    const out = document.getElementById((f === 'w' ? 'dw-' : 'dr-') + p);
-    if (out) out.textContent = f === 'w' ? gym.kg(v[p]) : v[p];
+    readTyped();
+    d[p][f] = Math.max(f === 'reps' ? 1 : 0, Math.round(((d[p][f] || 0) + Number(el.dataset.d)) * 100) / 100);
+    const out = document.getElementById(`d-${f}-${p}`);
+    if (out) out.value = f === 'secs' ? gym.mmss(d[p][f]) : gym.kg(d[p][f]);
     return false;
   },
   'save-set'(el) {
     const s = data.get(current());
     const mid = el.dataset.m, n = Number(el.dataset.n);
+    readTyped();
     const d = draftFor(s, mid);
-    for (const p of gym.pair()) gym.saveSet(s.id, mid, p.id, n, d.w[p.id], d.r[p.id]);
+    for (const p of gym.pair()) gym.saveSetValues(s.id, mid, p.id, n, d[p.id]);
   },
   'set-edit'(el) { editSet(el.dataset.m, Number(el.dataset.n)); return false; },
   'set-delete'(el) {
@@ -312,17 +351,58 @@ export const actions = {
   },
 };
 
+const parseField = (f, v) => (f === 'secs' ? gym.parseTime(v) : f === 'reps' ? Math.round(gym.num(v)) : gym.num(v));
+
+// Takes what is typed in the set entry into the drafts (a tap on − / + or
+// Save can come before the field's change event).
+function readTyped() {
+  const s = data.get(current());
+  if (!s) return;
+  for (const el of document.querySelectorAll('[data-draft]')) {
+    const d = draftFor(s, el.dataset.m);
+    if (d[el.dataset.p]) d[el.dataset.p][el.dataset.f] = parseField(el.dataset.f, el.value);
+  }
+}
+
 export const forms = {
   'set-edit'(f) {
     const s = data.get(current());
     const mid = f.dataset.m, n = Number(f.dataset.n);
+    const fs = gym.fieldsOf(data.get(mid));
     for (const p of gym.pair()) {
       const x = gym.setsOf(s.id).find((y) => y.machineId === mid && y.n === n && y.personId === p.id);
-      const w = gym.num(f['w-' + p.id].value), r = Math.round(gym.num(f['r-' + p.id].value));
-      if (!r) { if (x) data.remove(x.id); continue; }
-      if (x) data.patch(x.id, { weight: w, reps: r });
-      else gym.saveSet(s.id, mid, p.id, n, w, r);
+      const v = {};
+      for (const fl of fs) v[fl] = parseField(fl, f[fl + '-' + p.id].value);
+      if (!fs.some((fl) => v[fl])) { if (x) data.remove(x.id); continue; }
+      if (x) data.patch(x.id, v);
+      else gym.saveSetValues(s.id, mid, p.id, n, v);
     }
     closeSheet();
   },
+  setup(f) {
+    const mid = f.dataset.m, pid = f.dataset.p;
+    (data.get(mid).settings || []).forEach((n, i) => gym.setSetting(mid, pid, n, f['s' + i].value));
+    closeSheet();
+  },
 };
+
+// Typing a number: the set entry keeps it in its draft; today's main number
+// in a workout is saved on the session.
+export function onChange(el) {
+  if (el.matches('[data-draft]')) {
+    const s = data.get(current());
+    const d = draftFor(s, el.dataset.m);
+    d[el.dataset.p][el.dataset.f] = parseField(el.dataset.f, el.value);
+    return true;
+  }
+  if (el.matches('[data-winput]')) {
+    const s = data.get(current());
+    const { m, p } = el.dataset;
+    const ww = { ...(s.w || {}) };
+    ww[m] = { ...(ww[m] || {}), [p]: Math.max(0, gym.num(el.value)) };
+    editing = '';
+    data.patch(s.id, { w: ww });
+    return true;
+  }
+  return false;
+}

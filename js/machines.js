@@ -55,18 +55,26 @@ export function openMachine(id) {
     const last = gym.lastTime(m.id, p.id);
     const tr = gym.trend(m.id, p.id).slice(-6);
     return `<span>${esc(p.name)}</span><span class="c${gym.slot(p.id)}">${last
-      ? `${esc(last.sets.map((x) => gym.kg(x.weight) + ' × ' + x.reps).join(' · '))} kg <span class="muted">(${esc(fmtDay(last.session.date, { day: 'numeric', month: 'short' }))})</span>` +
-        (tr.length > 1 ? `<br><span class="muted">${esc(tr.map((x) => gym.kg(x.weight)).join(' → '))} kg</span>` : '')
+      ? `${esc(gym.fmtSets(last.sets, m))} <span class="muted">(${esc(fmtDay(last.session.date, { day: 'numeric', month: 'short' }))})</span>` +
+        (tr.length > 1 ? `<br><span class="muted">${esc(gym.fmtTrend(tr, m))}</span>` : '')
       : '<span class="muted">Not done yet</span>'}</span>`;
   }).join('');
   openSheet(`${sheetHead(m.name)}
     ${ph(m, 'big-photo')}
     ${m.credit ? `<p class="note">${esc(m.credit)}</p>` : ''}
-    <div class="kv"><span>Type</span><span>${esc([m.category, sub(m)].filter(Boolean).join(' · '))}</span>${lines}</div>
+    <div class="kv"><span>Type</span><span>${esc([...new Set([m.category, sub(m)].filter(Boolean))].join(' · '))}</span>${lines}</div>
     ${href ? `<a class="btn lime" href="${esc(href)}" target="_blank" rel="noopener">How-to video ${icon('arrow', 18)}</a>` : ''}
     <label class="field"><span>Name</span><input data-item-id="${m.id}" data-item-field="name" value="${esc(m.name)}"></label>
     <label class="field"><span>Category</span><select data-item-id="${m.id}" data-item-field="category">
       ${gym.CATEGORIES.map((c) => `<option ${c === m.category ? 'selected' : ''}>${c}</option>`).join('')}</select></label>
+    <label class="field"><span>Logged as</span><select data-item-id="${m.id}" data-item-field="log">
+      ${Object.entries(gym.LOGS).map(([k, l]) => `<option value="${k}" ${k === gym.logOf(m) ? 'selected' : ''}>${l.label}</option>`).join('')}</select></label>
+    <div class="field"><span>Settings (seat height, leg pad…)</span>
+      ${(m.settings || []).map((n, i) => `<div class="setting-row"><b>${esc(n)}</b>
+        ${gym.pair().map((p) => `<button class="chip c${gym.slot(p.id)}" data-act="setup-dark" data-m="${m.id}" data-p="${p.id}">${esc(p.name)}: ${esc(gym.setupOf(m.id, p.id)[n] || '–')}</button>`).join('')}
+        <button class="x" data-act="setting-remove" data-id="${m.id}" data-i="${i}" aria-label="Remove setting ${esc(n)}">${icon('x', 16, 2.2)}</button></div>`).join('') || '<p class="note">None yet.</p>'}
+      <form class="inline" data-form="setting-add" data-id="${m.id}"><input name="name" list="setting-names" placeholder="Add a setting, e.g. Seat height" autocomplete="off" class="setting-input"><button class="btn soft" style="height:46px">Add</button></form>
+      <datalist id="setting-names">${['Seat height', 'Back rest', 'Leg pad', 'Chest pad', 'Knee pad', 'Start position', 'Start width', 'Handles', 'Pulley height', 'Bar height', 'Damper', 'Level'].map((n) => `<option value="${n}">`).join('')}</datalist></div>
     <label class="field"><span>How-to link (optional, e.g. a YouTube video)</span><input type="url" data-item-id="${m.id}" data-item-field="howTo" value="${esc(m.howTo || '')}" placeholder="https://…" autocomplete="off"></label>
     <label class="btn soft">${m.photo ? 'Change photo' : 'Add a photo'}<input type="file" accept="image/*" capture="environment" data-photo-for="${m.id}" hidden></label>
     <button class="btn danger" data-act="machine-delete" data-id="${m.id}">Delete machine</button>`);
@@ -167,6 +175,15 @@ export const actions = {
   cat(el) { cat = el.dataset.c; },
   machine(el) { openMachine(el.dataset.id); return false; },
   'machine-new'() { newMachine({ category: cat === 'All' ? '' : cat }); return false; },
+  'setup-dark'(el) { import('./train.js').then((t) => t.editSetup(el.dataset.m, el.dataset.p, false)); return false; },
+  'setting-remove'(el) {
+    const m = data.get(el.dataset.id);
+    const list = [...(m.settings || [])];
+    list.splice(Number(el.dataset.i), 1);
+    data.patch(m.id, { settings: list });
+    openMachine(m.id);
+    return false;
+  },
   'machine-delete'(el) {
     const id = el.dataset.id;
     const n = gym.sets().filter((s) => s.machineId === id).length;
@@ -180,6 +197,12 @@ export const actions = {
 };
 
 export const forms = {
+  'setting-add'(f) {
+    const m = data.get(f.dataset.id);
+    const name = f.name.value.trim();
+    if (name && !(m.settings || []).includes(name)) data.patch(m.id, { settings: [...(m.settings || []), name] });
+    openMachine(m.id);
+  },
   async 'machine-new'(f) {
     const name = f.name.value.trim() || 'New machine';
     const file = f.photo.files[0];

@@ -31,7 +31,7 @@ function machinesList() {
   return `<div class="stack">` + done.map(({ m, tr }) => `
     <button class="trend" data-act="machine" data-id="${m.id}">${ph(m)}
       <span class="txt"><b>${esc(m.name)}</b>
-      ${tr.map(({ p, t }) => `<span class="c${gym.slot(p.id)}">${esc(p.name)}&nbsp;&nbsp;${t.length ? esc(t.slice(-5).map((z) => gym.kg(z.weight)).join(' → ')) + ' kg' : '–'}</span>`).join('')}</span></button>`).join('') + `</div>`;
+      ${tr.map(({ p, t }) => `<span class="c${gym.slot(p.id)}">${esc(p.name)}&nbsp;&nbsp;${esc(gym.fmtTrend(t.slice(-5), m))}</span>`).join('')}</span></button>`).join('') + `</div>`;
 }
 
 function logScreen() {
@@ -52,7 +52,7 @@ function openSession(id) {
     <div class="stack">${ms.map((mid) => {
       const m = data.get(mid) || { name: 'Deleted machine' };
       return `<div class="trend">${ph(m)}<span class="txt"><b>${esc(m.name)}</b>
-        ${gym.pair().map((p) => { const mine = xs.filter((x) => x.machineId === mid && x.personId === p.id); return `<span class="c${gym.slot(p.id)}">${esc(p.name)}&nbsp;&nbsp;${mine.length ? esc(mine.map((x) => gym.kg(x.weight) + '×' + x.reps).join(' · ')) : '–'}</span>`; }).join('')}</span></div>`;
+        ${gym.pair().map((p) => { const mine = xs.filter((x) => x.machineId === mid && x.personId === p.id); return `<span class="c${gym.slot(p.id)}">${esc(p.name)}&nbsp;&nbsp;${mine.length ? esc(gym.fmtSets(mine, m)) : '–'}</span>`; }).join('')}</span></div>`;
     }).join('') || '<p class="muted">No sets saved.</p>'}</div>
     <button class="btn soft" data-act="session-open" data-id="${s.id}">Open to change sets</button>
     <button class="btn danger" data-act="session-delete" data-id="${s.id}">Delete session</button>`);

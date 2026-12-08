@@ -306,5 +306,55 @@ await check('gym: a live session becomes a program; the next program rotates', a
   must(gym.trend(m1, a.id).length === 1 && gym.trend(m1, a.id)[0].weight === 110, 'trend uses the heaviest set');
 });
 
+await check('gym: sets show by how the machine logs (kg × reps, kg + metres, reps, distance + time)', async () => {
+  await freshModel();
+  const w = { log: 'weight' }, d = { log: 'distance' }, r = { log: 'reps' }, c = { log: 'cardio' };
+  must(gym.fmtSet({ weight: 52.5, reps: 10 }, w) === '52,5×10', gym.fmtSet({ weight: 52.5, reps: 10 }, w));
+  must(gym.fmtSet({ weight: 110, dist: 20 }, d) === '110 kg · 20 m', 'distance');
+  must(gym.fmtSet({ reps: 12 }, r) === '12 reps', 'reps');
+  must(gym.fmtSet({ dist: 300, secs: 65 }, c) === '300 m in 1:05', gym.fmtSet({ dist: 300, secs: 65 }, c));
+  must(gym.fmtSet({ dist: 2100 }, c) === '2,1 km', 'km');
+  must(gym.pace({ dist: 500, secs: 120 }) === '2:00 /500 m', 'pace');
+  must(gym.parseTime('1:30') === 90 && gym.parseTime('45') === 45, 'time typed');
+  must(gym.target({ sets: 3, dist: 20 }, d) === '3 × 20 m' && gym.target({ sets: 3, reps: 8 }, w) === '3 × 8 reps', 'targets');
+});
+
+await check('gym: settings are kept per person and machine', async () => {
+  const { a, b } = await freshModel();
+  const m = gym.catalogItemId('3001');
+  data.patch(m, { settings: ['Back rest', 'Leg pad'] });
+  gym.setSetting(m, a.id, 'Back rest', '4');
+  gym.setSetting(m, b.id, 'Leg pad', 'C');
+  must(gym.settingsLine(data.get(m), a.id) === 'Back rest 4 · Leg pad –', gym.settingsLine(data.get(m), a.id));
+  must(gym.settingsLine(data.get(m), b.id) === 'Back rest – · Leg pad C', 'B');
+  must(gym.settingsLine(data.get(gym.catalogItemId('3002')), a.id) === '', 'no settings, no line');
+});
+
+await check('gym: the one-time fix after the trainer sessions renames machines and converts the logged sets once', async () => {
+  const { a, b } = await freshModel();
+  must(!gym.runTrainerFix(), 'nothing to fix on an empty device');
+  const mk = (name, category) => data.put({ id: gym.uid(), kind: 'machine', name, category, photo: '' });
+  const farmer = mk('Farmer Carry', 'Functional'), push = mk('Push ups', 'Arms'), ab = mk('Abduction', 'Legs'), cross = mk('Crosstrainer', 'Cardio');
+  const s = gym.startLive();
+  gym.saveSet(s.id, farmer.id, a.id, 1, 25, 5);
+  gym.saveSet(s.id, gym.catalogItemId('ROW'), a.id, 1, 30, 1);
+  gym.saveSet(s.id, gym.catalogItemId('SLEDPUSH'), a.id, 1, 110, 1);
+  gym.saveSet(s.id, push.id, b.id, 1, 7.5, 10);
+  gym.saveSet(s.id, push.id, a.id, 1, 0, 10);
+  gym.saveSet(s.id, cross.id, a.id, 1, 0, 1);
+  must(gym.runTrainerFix(), 'should run');
+  must(data.get(ab.id).name === 'Hip Abduction (legs outward)', data.get(ab.id).name);
+  must(data.get(push.id).name === 'Incline Push-ups' && data.get(push.id).log === 'reps', 'push-ups');
+  must(data.get(cross.id).log === 'cardio' && data.get(gym.catalogItemId('ROW')).log === 'cardio', 'cardio');
+  const on = (id) => gym.setsOf(s.id).filter((x) => x.machineId === id);
+  must(on(farmer.id)[0].dist === 50 && on(farmer.id)[0].reps === 0 && on(farmer.id)[0].weight === 25, 'farmer: 25 kg, 50 m');
+  const row = on(gym.catalogItemId('ROW'))[0];
+  must(row.dist === 300 && !row.weight, 'rowing: 300 m');
+  must(on(gym.catalogItemId('SLEDPUSH'))[0].weight === 110 && on(gym.catalogItemId('SLEDPUSH'))[0].reps === 0, 'sled');
+  must(on(push.id).every((x) => !x.weight) && gym.setupOf(push.id, b.id)['Bar height'] === '8', 'bar height 8 for B');
+  must(!gym.setupOf(push.id, a.id)['Bar height'], 'A had no bar height');
+  must(!gym.runTrainerFix(), 'runs only once');
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

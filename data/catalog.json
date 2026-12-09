@@ -392,9 +392,10 @@
    "note": "Cardio",
    "photoFile": "rowing.jpg",
    "howTo": "https://www.youtube.com/results?search_query=rowing+machine+technique",
-   "log": "cardio",
-   "settings": [
-    "Damper"
+   "measures": [
+    "dist",
+    "secs",
+    "damper"
    ]
   },
   {
@@ -405,9 +406,10 @@
    "photoFile": "ski.jpg",
    "howTo": "https://www.youtube.com/results?search_query=ski+erg+technique",
    "credit": "Photo: Kiet Le, CC BY 2.0 (Wikimedia Commons)",
-   "log": "cardio",
-   "settings": [
-    "Damper"
+   "measures": [
+    "dist",
+    "secs",
+    "damper"
    ]
   },
   {
@@ -417,7 +419,10 @@
    "note": "Cardio · photo to add",
    "photoFile": "air_bike_placeholder.jpg",
    "howTo": "https://www.youtube.com/results?search_query=air+bike+technique",
-   "log": "cardio"
+   "measures": [
+    "secs",
+    "cal"
+   ]
   },
   {
    "id": "SLAM",
@@ -450,7 +455,10 @@
    "note": "Functional",
    "photoFile": "sled_push.jpg",
    "howTo": "https://www.youtube.com/results?search_query=sled+push+technique",
-   "log": "distance"
+   "measures": [
+    "weight",
+    "dist"
+   ]
   },
   {
    "id": "SLEDPULL",
@@ -459,7 +467,10 @@
    "note": "Functional",
    "photoFile": "sled_pull.jpg",
    "howTo": "https://www.youtube.com/results?search_query=sled+rope+pull+technique",
-   "log": "distance"
+   "measures": [
+    "weight",
+    "dist"
+   ]
   },
   {
    "id": "PCRUNCH",
@@ -468,7 +479,9 @@
    "note": "On a mat · feet interlocked",
    "photoFile": "partner_crunches.jpg",
    "howTo": "https://www.youtube.com/results?search_query=partner+sit+ups+feet+locked+technique",
-   "log": "reps"
+   "measures": [
+    "reps"
+   ]
   },
   {
    "id": "DBPLANK",

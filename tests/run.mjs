@@ -306,9 +306,16 @@ await check('gym: a live session becomes a program; the next program rotates', a
   must(gym.trend(m1, a.id).length === 1 && gym.trend(m1, a.id)[0].weight === 110, 'trend uses the heaviest set');
 });
 
-await check('gym: sets show by how the machine logs (kg × reps, kg + metres, reps, distance + time)', async () => {
+await check('gym: sets show by the measures the machine logs', async () => {
   await freshModel();
-  const w = { log: 'weight' }, d = { log: 'distance' }, r = { log: 'reps' }, c = { log: 'cardio' };
+  const w = { measures: ['weight', 'reps'] }, d = { measures: ['weight', 'dist'] }, r = { measures: ['reps'] }, c = { measures: ['dist', 'secs'] };
+  must(gym.measuresOf({ log: 'cardio' }).join() === 'dist,secs' && gym.measuresOf({}).join() === 'weight,reps', 'old log types still read');
+  const pu = { measures: ['reps', 'bar'] }, ct = { measures: ['secs', 'dist', 'level'] };
+  must(gym.fmtSet({ reps: 10, x: { bar: 8 } }, pu) === '10 reps · Bar height 8', gym.fmtSet({ reps: 10, x: { bar: 8 } }, pu));
+  must(gym.fmtSet({ dist: 1000, secs: 300, x: { level: 6 } }, ct) === '1 km in 5:00 · Level 6', gym.fmtSet({ dist: 1000, secs: 300, x: { level: 6 } }, ct));
+  must(gym.fmtSets([{ weight: 50, reps: 10 }], w) === '50×10 kg' && gym.fmtSets([{ weight: 50, reps: 10, x: { incline: 2 } }], { measures: ['weight', 'reps', 'incline'] }) === '50×10 · 2 %', 'kg only for plain weight sets');
+  must(gym.target({ sets: 3, t: { reps: 10, bar: 8 } }, pu) === '3 × 10 reps · Bar height 8', gym.target({ sets: 3, t: { reps: 10, bar: 8 } }, pu));
+  must(gym.fmtTrend([{ value: 4 }, { value: 6 }], { measures: ['level'] }) === 'Level 4 → 6', 'trend of a level');
   must(gym.fmtSet({ weight: 52.5, reps: 10 }, w) === '52,5×10', gym.fmtSet({ weight: 52.5, reps: 10 }, w));
   must(gym.fmtSet({ weight: 110, dist: 20 }, d) === '110 kg · 20 m', 'distance');
   must(gym.fmtSet({ reps: 12 }, r) === '12 reps', 'reps');
@@ -330,6 +337,45 @@ await check('gym: settings are kept per person and machine', async () => {
   must(gym.settingsLine(data.get(gym.catalogItemId('3002')), a.id) === '', 'no settings, no line');
 });
 
+await check('gym: measures are saved on each set, and a custom one can be added', async () => {
+  const { a } = await freshModel();
+  const m = data.put({ id: gym.uid(), kind: 'machine', name: 'Test bench', category: 'Chest', measures: ['weight', 'reps', 'c-band', 'incline'], custom: { 'c-band': 'Band' } });
+  const s = gym.startLive();
+  gym.saveSetValues(s.id, m.id, a.id, 1, { weight: 20, reps: 8, 'c-band': 2, incline: 5 });
+  const st = gym.setsOf(s.id)[0];
+  must(st.weight === 20 && st.x['c-band'] === 2 && st.x.incline === 5, JSON.stringify(st));
+  must(gym.fmtSet(st, data.get(m.id)) === '20×8 · Band 2 · 5 %', gym.fmtSet(st, data.get(m.id)));
+  data.patch(st.id, gym.setPatch(st, { reps: 9, incline: 0 }));
+  must(data.get(st.id).reps === 9 && data.get(st.id).x.incline === undefined && data.get(st.id).x['c-band'] === 2, 'edit keeps the rest');
+  must(gym.valueFor(s, m.id, a.id, null, 'c-band') === 2, 'next set starts from the last');
+  data.patch(s.id, { machines: [m.id] });
+  const p = gym.programFromSession(s.id, 'P');
+  must(p.steps[0].t['c-band'] === 2 && p.steps[0].t.reps === 9, JSON.stringify(p.steps[0]));
+});
+
+await check('gym: the measures fix turns bar height, level and damper into measures, once', async () => {
+  const { a, b } = await freshModel();
+  const push = data.put({ id: gym.uid(), kind: 'machine', name: 'Incline Push-ups', category: 'Chest', log: 'reps', settings: ['Bar height'] });
+  const ab = data.put({ id: gym.uid(), kind: 'machine', name: 'Hip Abduction', category: 'Legs', settings: ['Start width'] });
+  const row = gym.catalogItemId('ROW');
+  data.patch(row, { measures: undefined, log: 'cardio', settings: ['Damper'] });
+  gym.setSetting(push.id, b.id, 'Bar height', '8');
+  gym.setSetting(row, a.id, 'Damper', '5');
+  gym.setSetting(ab.id, a.id, 'Start width', '3');
+  const s = gym.startLive();
+  gym.saveSet(s.id, push.id, b.id, 1, 0, 10);
+  gym.saveSet(s.id, push.id, a.id, 1, 0, 12);
+  gym.saveSet(s.id, row, a.id, 1, 0, 0, { dist: 300, secs: 70 });
+  must(gym.runMeasuresFix(), 'should run');
+  must(data.get(push.id).measures.join() === 'reps,bar' && !data.get(push.id).settings.length, JSON.stringify(data.get(push.id)));
+  must(data.get(row).measures.join() === 'dist,secs,damper', data.get(row).measures.join());
+  must(data.get(ab.id).measures.join() === 'weight,reps' && data.get(ab.id).settings.join() === 'Start width', 'fit settings stay');
+  const on = (id, p) => gym.setsOf(s.id).find((x) => x.machineId === id && x.personId === p);
+  must(on(push.id, b.id).x.bar === 8 && !(on(push.id, a.id).x || {}).bar, 'bar height copied to B only');
+  must(on(row, a.id).x.damper === 5, 'damper copied');
+  must(!gym.runMeasuresFix(), 'runs only once');
+});
+
 await check('gym: the one-time fix after the trainer sessions renames machines and converts the logged sets once', async () => {
   const { a, b } = await freshModel();
   must(!gym.runTrainerFix(), 'nothing to fix on an empty device');
@@ -344,15 +390,15 @@ await check('gym: the one-time fix after the trainer sessions renames machines a
   gym.saveSet(s.id, cross.id, a.id, 1, 0, 1);
   must(gym.runTrainerFix(), 'should run');
   must(data.get(ab.id).name === 'Hip Abduction (legs outward)', data.get(ab.id).name);
-  must(data.get(push.id).name === 'Incline Push-ups' && data.get(push.id).log === 'reps', 'push-ups');
-  must(data.get(cross.id).log === 'cardio' && data.get(gym.catalogItemId('ROW')).log === 'cardio', 'cardio');
+  must(data.get(push.id).name === 'Incline Push-ups' && gym.measuresOf(data.get(push.id)).join() === 'reps,bar', 'push-ups');
+  must(gym.isCardio(data.get(cross.id)) && gym.isCardio(data.get(gym.catalogItemId('ROW'))), 'cardio');
   const on = (id) => gym.setsOf(s.id).filter((x) => x.machineId === id);
   must(on(farmer.id)[0].dist === 50 && on(farmer.id)[0].reps === 0 && on(farmer.id)[0].weight === 25, 'farmer: 25 kg, 50 m');
   const row = on(gym.catalogItemId('ROW'))[0];
   must(row.dist === 300 && !row.weight, 'rowing: 300 m');
   must(on(gym.catalogItemId('SLEDPUSH'))[0].weight === 110 && on(gym.catalogItemId('SLEDPUSH'))[0].reps === 0, 'sled');
-  must(on(push.id).every((x) => !x.weight) && gym.setupOf(push.id, b.id)['Bar height'] === '8', 'bar height 8 for B');
-  must(!gym.setupOf(push.id, a.id)['Bar height'], 'A had no bar height');
+  must(on(push.id).every((x) => !x.weight) && on(push.id).find((x) => x.personId === b.id).x.bar === 8, 'bar height 8 for B');
+  must(!(on(push.id).find((x) => x.personId === a.id).x || {}).bar, 'A had no bar height');
   must(!gym.runTrainerFix(), 'runs only once');
 });
 

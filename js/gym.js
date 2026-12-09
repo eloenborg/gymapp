@@ -3,15 +3,16 @@
 // Item kinds (all synced through js/data.js, all on Ebbe's Drive):
 //   person   { name, order }                 who trains; the first two get the blue and orange colours
 //   machine  { code, name, category, brand, note, howTo, photo, credit, catalogId,
-//              log: 'weight' | 'distance' | 'reps' | 'cardio' (what a set records, see LOGS),
-//              settings: ['Seat height', ...] (names; each person's values are a setup item) }
+//              measures: ['weight', 'reps', ...] (logged with every set, see MEASURES; the first is the main one),
+//              custom: { 'c-key': 'Name' } (measures with a name of your own),
+//              settings: ['Seat height', ...] (fit only; each person's values are a setup item) }
 //              a machine or exercise at the gym. photo = Drive file id of its picture.
 //   program  { name, author, steps: [{ machineId, sets, reps, w: { personId: kg } }] }
 //              author = a person id, or 'trainer'
 //   session  { date: 'YYYY-MM-DD', startedAt, endedAt, mode: 'program' | 'live',
 //              programId, programName, machines: [ids in order], people: [ids],
 //              w: { machineId: { personId: kg } } }   (today's weights, before a set is saved)
-//   set      { sessionId, machineId, personId, n, weight, reps, dist (m), secs, at }
+//   set      { sessionId, machineId, personId, n, weight, reps, dist (m), secs, x: { level, damper, bar, ... }, at }
 //   setup    { id: 'setup-<machineId>-<personId>', machineId, personId, values: { 'Seat height': '4' } }
 //   settings { id: 'settings', gymName }
 //
@@ -69,23 +70,42 @@ export const pair = () => people().slice(0, 2);
 
 // ---------------------------------------------------------------- what a set records
 
-// "Logged as": the fields a machine's sets have. weight is the default.
-export const LOGS = {
-  weight: { label: 'kg × reps', fields: ['weight', 'reps'], main: 'weight' },
-  distance: { label: 'kg + metres', fields: ['weight', 'dist'], main: 'weight' },
-  reps: { label: 'Reps only', fields: ['reps'], main: 'reps' },
-  cardio: { label: 'Distance + time', fields: ['dist', 'secs'], main: 'dist' },
+// Measures: the numbers logged with every set, chosen per machine from this
+// list (or a name of your own). They are what makes the exercise harder or
+// easier. Settings (further down) only fit the machine to a person's body.
+// A machine's first measure is its main number: the big one in a workout,
+// and the one Log and progress follow.
+export const MEASURES = {
+  weight: { label: 'Weight', unit: 'kg', step: 2.5 },
+  reps: { label: 'Reps', unit: 'reps', step: 1, whole: true },
+  dist: { label: 'Distance', unit: 'm', step: 10 },
+  secs: { label: 'Time', unit: '', step: 15, time: true },
+  level: { label: 'Level', unit: '', step: 1 },
+  damper: { label: 'Damper', unit: '', step: 1 },
+  bar: { label: 'Bar height', unit: '', step: 1 },
+  incline: { label: 'Incline', unit: '%', step: 0.5 },
+  speed: { label: 'Speed', unit: 'km/h', step: 0.5 },
+  cal: { label: 'Calories', unit: 'kcal', step: 5, whole: true },
 };
-export const FIELD = {
-  weight: { label: 'kg', unit: 'kg', step: 2.5 },
-  reps: { label: 'reps', unit: 'reps', step: 1 },
-  dist: { label: 'metres', unit: 'm', step: 10 },
-  secs: { label: 'time', unit: '', step: 15 },
-};
-export const logOf = (m) => (m && LOGS[m.log] ? m.log : 'weight');
-export const fieldsOf = (m) => LOGS[logOf(m)].fields;
-export const mainOf = (m) => LOGS[logOf(m)].main;
-export const stepOf = (m, f) => (f === 'dist' && logOf(m) === 'cardio' ? 50 : FIELD[f].step);
+// Set fields kept at the top of a set item; every other measure lives in set.x.
+const CORE = ['weight', 'reps', 'dist', 'secs'];
+export const customKey = (name) => 'c-' + String(name).trim().toLowerCase().replace(/[^a-z0-9æøå]+/g, '-').replace(/^-|-$/g, '');
+export function info(f) {
+  if (MEASURES[f]) return MEASURES[f];
+  const m = data.all('machine').find((x) => (x.custom || {})[f]);
+  return { label: (m && m.custom[f]) || f.replace(/^c-/, '').replace(/-/g, ' '), unit: '', step: 1 };
+}
+
+// Before measures, a machine had a "log" type; this maps the old types.
+const FROM_LOG = { weight: ['weight', 'reps'], distance: ['weight', 'dist'], reps: ['reps'], cardio: ['dist', 'secs'] };
+export const measuresOf = (m) => (m && Array.isArray(m.measures) && m.measures.length ? m.measures : FROM_LOG[(m && m.log) || 'weight'] || FROM_LOG.weight);
+export const fieldsOf = measuresOf;
+export const mainOf = (m) => measuresOf(m)[0];
+export const stepOf = (m, f) => info(f).step;
+export const isCardio = (m) => { const ms = measuresOf(m); return ms.includes('dist') && ms.includes('secs'); };
+
+// A value of a set (or a program step's target) for a measure.
+export const getV = (o, f) => (!o ? 0 : CORE.includes(f) ? o[f] || 0 : ((o.x || {})[f] || 0));
 
 export function mmss(secs) {
   const s = Math.round(secs || 0);
@@ -98,33 +118,51 @@ export function parseTime(v) {
   if (m) return Number(m[1]) * 60 + Number(m[2]);
   return num(t);
 }
+export const parseV = (f, v) => (info(f).time ? parseTime(v) : info(f).whole ? Math.round(num(v)) : num(v));
 export const fmtDist = (m) => (m >= 1000 ? kg(Math.round(m / 10) / 100) + ' km' : kg(m) + ' m');
+// A value as typed in a field: '52,5', '10', '1:05'.
+export const fmtInput = (f, v) => (info(f).time ? mmss(v) : kg(v || 0));
 
-// One field's value for showing: '52,5' (kg), '10', '300 m', '1:05'.
-export const fmtField = (f, v) => (f === 'secs' ? mmss(v) : f === 'dist' ? fmtDist(v || 0) : kg(v || 0));
-
-// One set, as short as it can be: 50×10 · 110 kg · 20 m · 10 reps · 300 m in 1:05.
-export function fmtSet(st, m) {
-  const log = logOf(m);
-  if (log === 'distance') return (st.weight ? kg(st.weight) + ' kg · ' : '') + (st.dist ? fmtDist(st.dist) : '– m');
-  if (log === 'reps') return (st.reps || 0) + ' reps' + (st.weight ? ' + ' + kg(st.weight) + ' kg' : '');
-  if (log === 'cardio') {
-    const parts = [st.dist ? fmtDist(st.dist) : '', st.secs ? mmss(st.secs) : ''].filter(Boolean);
-    return parts.length ? parts.join(' in ') : 'done';
-  }
-  return kg(st.weight) + '×' + (st.reps || 0);
+// One measure with its unit: '52,5 kg', '10 reps', '300 m', '1:05', 'Bar height 8'.
+export function fmtV(f, v) {
+  if (f === 'dist') return fmtDist(v);
+  if (f === 'secs') return mmss(v);
+  const i = info(f);
+  return i.unit ? `${kg(v)} ${i.unit}` : `${i.label} ${kg(v)}`;
 }
-export const fmtSets = (xs, m) => xs.map((x) => fmtSet(x, m)).join(' · ') + (logOf(m) === 'weight' && xs.length ? ' kg' : '');
 
-// Time per 500 m, for cardio sets with both distance and time.
-export const pace = (st) => (st.dist && st.secs ? mmss((st.secs / st.dist) * 500) + ' /500 m' : '');
+// One set, as short as it can be: 50×10 · 110 kg · 20 m · 10 reps · Bar height 8.
+export function fmtSet(st, m) {
+  const ms = measuresOf(m);
+  const parts = [];
+  let rest = ms;
+  if (ms.includes('weight') && ms.includes('reps')) {
+    parts.push(kg(getV(st, 'weight')) + '×' + (getV(st, 'reps') || 0));
+    rest = ms.filter((f) => f !== 'weight' && f !== 'reps');
+  }
+  if (rest.includes('dist') && rest.includes('secs') && getV(st, 'dist') && getV(st, 'secs')) {
+    parts.push(fmtDist(getV(st, 'dist')) + ' in ' + mmss(getV(st, 'secs')));
+    rest = rest.filter((f) => f !== 'dist' && f !== 'secs');
+  }
+  for (const f of rest) if (getV(st, f)) parts.push(fmtV(f, getV(st, f)));
+  return parts.length ? parts.join(' · ') : 'done';
+}
+export const fmtSets = (xs, m) => {
+  const ms = measuresOf(m);
+  const kgAfter = ms.length === 2 && ms.includes('weight') && ms.includes('reps');
+  return xs.map((x) => fmtSet(x, m)).join(' · ') + (kgAfter && xs.length ? ' kg' : '');
+};
 
-// A trend as text: '50 → 52,5 → 55 kg', '200 → 300 m'.
+// Time per 500 m, for sets with both distance and time.
+export const pace = (st) => (getV(st, 'dist') && getV(st, 'secs') ? mmss((getV(st, 'secs') / getV(st, 'dist')) * 500) + ' /500 m' : '');
+
+// A trend as text: '50 → 52,5 → 55 kg', '200 → 300 m', 'Level 4 → 6'.
 export function fmtTrend(t, m) {
   const f = mainOf(m);
   if (!t.length) return '–';
-  if (f === 'dist') return t.map((z) => kg(z.value)).join(' → ') + ' m';
-  return t.map((z) => kg(z.value)).join(' → ') + (f === 'weight' ? ' kg' : ' reps');
+  const vals = t.map((z) => (f === 'secs' ? mmss(z.value) : kg(z.value))).join(' → ');
+  const i = info(f);
+  return f === 'dist' ? vals + ' m' : i.unit ? vals + ' ' + i.unit : i.time ? vals : i.label + ' ' + vals;
 }
 
 // ---------------------------------------------------------------- settings per machine
@@ -152,13 +190,18 @@ export function num(v) {
   return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : 0;
 }
 export const kg = (n) => (n % 1 ? String(Math.round(n * 10) / 10).replace('.', ',') : String(n || 0));
-// A program step's target: '3 × 10 reps', '3 × 20 m', '300 m in 1:30'.
+// A program step's target: '3 × 10 reps', '3 × 20 m', '500 m in 2:00 · Level 5'.
+// Steps keep targets for every measure but weight in step.t (older steps:
+// step.reps / step.dist / step.secs); start weights per person are step.w.
+export const stepV = (step, f) => (!step ? 0 : (step.t || {})[f] ?? step[f] ?? 0);
+
 export function target(step, m) {
   if (!step) return '';
-  const log = logOf(m), sets = step.sets || 3;
-  if (log === 'distance') return `${sets} × ${fmtDist(step.dist || 20)}`;
-  if (log === 'cardio') return [step.dist ? fmtDist(step.dist) : '', step.secs ? mmss(step.secs) : ''].filter(Boolean).join(' in ') || `${sets} rounds`;
-  return `${sets} × ${step.reps || 10} reps`;
+  const ms = measuresOf(m).filter((f) => f !== 'weight');
+  const parts = ms.map((f) => (stepV(step, f) ? fmtV(f, stepV(step, f)) : '')).filter(Boolean);
+  if (ms[0] === 'reps' && stepV(step, 'reps')) parts[0] = stepV(step, 'reps') + ' reps';
+  const sets = step.sets || 3;
+  return parts.length ? `${sets} × ${parts.join(' · ')}` : `${sets} sets`;
 }
 
 // ---------------------------------------------------------------- what happened before
@@ -184,19 +227,17 @@ export function trend(machineId, personId) {
     if (st.machineId !== machineId || st.personId !== personId) continue;
     const s = data.get(st.sessionId);
     if (!s) continue;
-    const v = st[f] || 0;
+    const v = getV(st, f);
     const cur = out.get(s.id);
     if (!cur || v > cur.value) out.set(s.id, { date: s.date, value: v, weight: st.weight || 0 });
   }
   return [...out.values()].sort((a, b) => a.date.localeCompare(b.date));
 }
 
-const STEP_KEY = { reps: 'reps', dist: 'dist', secs: 'secs' };
-
-// The value to show for one field (default: the machine's main number) for a
+// The value to show for one measure (default: the machine's main one) for a
 // person on a machine in a session. The main number: today's (if changed),
 // else the last set saved today, else last time's best, else the program's
-// starting weight. Other fields: the program's target, else last time's.
+// starting weight. Other measures: the program's target, else last time's.
 export function valueFor(session, machineId, personId, step, field) {
   const m = data.get(machineId);
   const f = field || mainOf(m);
@@ -204,12 +245,13 @@ export function valueFor(session, machineId, personId, step, field) {
   const today_ = ((session.w || {})[machineId] || {})[personId];
   if (main && today_ != null) return today_;
   const mine = setsOf(session.id).filter((x) => x.machineId === machineId && x.personId === personId);
-  if (mine.length && mine[mine.length - 1][f]) return mine[mine.length - 1][f];
-  if (!main && step && step[STEP_KEY[f]]) return step[STEP_KEY[f]];
+  if (mine.length && getV(mine[mine.length - 1], f)) return getV(mine[mine.length - 1], f);
+  if (!main && f !== 'weight' && stepV(step, f)) return stepV(step, f);
   const last = lastTime(machineId, personId, session.id);
-  if (last) return main ? Math.max(...last.sets.map((x) => x[f] || 0)) : last.sets[last.sets.length - 1][f] || 0;
+  if (last) return main ? Math.max(...last.sets.map((x) => getV(x, f))) : getV(last.sets[last.sets.length - 1], f);
   if (f === 'weight') return step && step.w && step.w[personId] != null ? step.w[personId] : 0;
-  return { reps: 10, dist: logOf(m) === 'cardio' ? 500 : 20, secs: 0 }[f] || 0;
+  if (stepV(step, f)) return stepV(step, f);
+  return { reps: 10, dist: isCardio(m) ? 500 : 20 }[f] || 0;
 }
 export const weightFor = (session, machineId, personId, step) => valueFor(session, machineId, personId, step);
 
@@ -236,13 +278,26 @@ export function startLive() {
 }
 
 export function saveSet(sessionId, machineId, personId, n, weight, reps, extra = {}) {
+  const x = {};
+  for (const [k, v] of Object.entries(extra)) if (!CORE.includes(k) && num(v)) x[k] = num(v);
   return data.put({ id: uid(), kind: 'set', sessionId, machineId, personId, n, weight: num(weight), reps: Math.round(num(reps)),
-    dist: num(extra.dist), secs: Math.round(num(extra.secs)), at: Date.now() });
+    dist: num(extra.dist), secs: Math.round(num(extra.secs)), ...(Object.keys(x).length ? { x } : {}), at: Date.now() });
 }
 
-// Saves a set with every field the machine logs, from { weight, reps, dist, secs }.
+// Saves a set from { weight, reps, dist, secs, level, bar, ... }.
 export function saveSetValues(sessionId, machineId, personId, n, v) {
-  return saveSet(sessionId, machineId, personId, n, v.weight, v.reps, { dist: v.dist, secs: v.secs });
+  const { weight, reps, ...extra } = v;
+  return saveSet(sessionId, machineId, personId, n, weight, reps, extra);
+}
+
+// The fields to patch on a set for new values { reps: 8, bar: 7, ... }.
+export function setPatch(st, v) {
+  const out = {}, x = { ...(st.x || {}) };
+  for (const [k, val] of Object.entries(v)) {
+    if (CORE.includes(k)) out[k] = val;
+    else if (val) x[k] = val; else delete x[k];
+  }
+  return { ...out, x };
 }
 
 export function deleteSession(id) {
@@ -267,8 +322,9 @@ export function programFromSession(sessionId, name, author = 'trainer') {
     const reps = mode(xs.map((x) => x.reps)) || 10;
     const w = {};
     for (const x of xs) w[x.personId] = Math.max(w[x.personId] || 0, x.weight || 0);
-    const dist = mode(xs.map((x) => x.dist || 0)) || 0, secs = mode(xs.map((x) => x.secs || 0)) || 0;
-    return { machineId: mid, sets: ns.size || 3, reps, w, ...(dist ? { dist } : {}), ...(secs ? { secs } : {}) };
+    const t = {};
+    for (const f of measuresOf(data.get(mid))) if (f !== 'weight') { const v = mode(xs.map((x) => getV(x, f))); if (v) t[f] = v; }
+    return { machineId: mid, sets: ns.size || 3, reps, w, t };
   });
   return data.put({ id: uid(), kind: 'program', name, author, steps, order: programs().length });
 }
@@ -309,7 +365,7 @@ export function addCatalog(list) {
     data.put({
       id, kind: 'machine', catalogId: c.id, code: /^\d/.test(c.id) ? c.id : '', name: c.name, category: c.category,
       brand: c.brand || '', note: c.note || '', howTo: c.howTo || '', credit: c.credit || '', photoFile: c.photoFile || '', photo: '',
-      log: c.log || 'weight', settings: c.settings || [],
+      measures: c.measures || ['weight', 'reps'], settings: c.settings || [],
     }, { asDefault: true });
     added++;
   }
@@ -336,10 +392,10 @@ export function runTrainerFix() {
     ['Cable to chest pull', { name: 'Kneeling Cable Pulldown', category: 'Back', settings: ['Pulley height'] }],
     ['Plate Loaded Chest Pull', { name: 'Plate-Loaded Lat Pulldown', category: 'Back' }],
     ['Chest push', { name: 'Plate-Loaded Chest Press', category: 'Chest' }],
-    ['Push ups', { name: 'Incline Push-ups', category: 'Chest', log: 'reps', settings: ['Bar height'] }],
-    ['TRX Mountain Climber/Crunch', { category: 'Core', log: 'reps' }],
-    ['Crosstrainer', { name: 'Cross Trainer', category: 'Cardio', log: 'cardio', settings: ['Level'] }],
-    ['Farmer Carry', { category: 'Functional', log: 'distance' }],
+    ['Push ups', { name: 'Incline Push-ups', category: 'Chest', measures: ['reps', 'bar'] }],
+    ['TRX Mountain Climber/Crunch', { category: 'Core', measures: ['reps'] }],
+    ['Crosstrainer', { name: 'Cross Trainer', category: 'Cardio', measures: ['secs', 'dist', 'level'] }],
+    ['Farmer Carry', { category: 'Functional', measures: ['weight', 'dist'] }],
   ];
   const found = {};
   for (const [from, patch] of renames) {
@@ -349,12 +405,12 @@ export function runTrainerFix() {
   if (!Object.keys(found).length) return false;   // this device has no data yet
 
   const catalog = {
-    ROW: { log: 'cardio', settings: ['Damper'] }, SKI: { log: 'cardio', settings: ['Damper'] }, AIRBIKE: { log: 'cardio' },
-    SLEDPUSH: { log: 'distance' }, SLEDPULL: { log: 'distance' }, PCRUNCH: { log: 'reps' },
+    ROW: { measures: ['dist', 'secs', 'damper'] }, SKI: { measures: ['dist', 'secs', 'damper'] }, AIRBIKE: { measures: ['secs', 'cal'] },
+    SLEDPUSH: { measures: ['weight', 'dist'] }, SLEDPULL: { measures: ['weight', 'dist'] }, PCRUNCH: { measures: ['reps'] },
   };
   for (const [cid, patch] of Object.entries(catalog)) {
     const m = data.get(catalogItemId(cid));
-    if (m && (!m.log || m.log === 'weight')) data.patch(m.id, patch);
+    if (m && !m.measures && (!m.log || m.log === 'weight')) data.patch(m.id, patch);
   }
 
   const setsOn = (id) => (id ? sets().filter((x) => x.machineId === id) : []);
@@ -369,9 +425,42 @@ export function runTrainerFix() {
   // Push-ups: the "kg" was the bar height; 7,5 meant the bar sat at 8.
   for (const x of setsOn(found['Push ups'])) {
     if (!x.weight) continue;
-    setSetting(found['Push ups'], x.personId, 'Bar height', x.weight === 7.5 ? '8' : kg(x.weight));
-    data.patch(x.id, { weight: 0 });
+    data.patch(x.id, { weight: 0, x: { ...(x.x || {}), bar: x.weight === 7.5 ? 8 : x.weight } });
   }
   data.put({ id: FIX_TRAINER, kind: 'fix', at: Date.now() });
+  return true;
+}
+
+// 9 Dec 2026, agreed with Ebbe: what makes an exercise harder is logged with
+// every set (a measure); settings are only for fitting the machine to a body.
+// Machines get their list of measures from the old "log" type, and the
+// settings that change how hard it is (bar height, level, damper) become
+// measures, with each person's value copied onto their sets.
+export const FIX_MEASURES = 'fix-2026-12-measures';
+const TO_MEASURE = { 'Bar height': 'bar', Level: 'level', Damper: 'damper' };
+
+export function runMeasuresFix() {
+  if (data.get(FIX_MEASURES)) return false;
+  const ms = machines();
+  if (!ms.length) return false;
+  for (const m of ms) {
+    let measures = [...measuresOf(m)];
+    const settings = [...(m.settings || [])];
+    for (const [name, key] of Object.entries(TO_MEASURE)) {
+      const i = settings.indexOf(name);
+      if (i < 0) continue;
+      settings.splice(i, 1);
+      if (!measures.includes(key)) measures.push(key);
+      for (const st of sets().filter((x) => x.machineId === m.id)) {
+        const v = num(setupOf(m.id, st.personId)[name]);
+        if (v && !getV(st, key)) data.patch(st.id, { x: { ...(st.x || {}), [key]: v } });
+      }
+    }
+    const patch = {};
+    if (JSON.stringify(m.measures) !== JSON.stringify(measures)) patch.measures = measures;
+    if (JSON.stringify(m.settings || []) !== JSON.stringify(settings)) patch.settings = settings;
+    if (Object.keys(patch).length) data.patch(m.id, patch);
+  }
+  data.put({ id: FIX_MEASURES, kind: 'fix', at: Date.now() });
   return true;
 }

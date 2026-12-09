@@ -90,7 +90,7 @@ function builderScreen(id) {
 }
 
 function stepWeights(st, m) {
-  if (!gym.fieldsOf(m).includes('weight')) return '';
+  if (!gym.measuresOf(m).includes('weight')) return '';
   const parts = gym.pair().filter((x) => st.w && st.w[x.id]).map((x) => `${x.name} ${gym.kg(st.w[x.id])}`);
   return parts.length ? ' · ' + parts.join(', ') + ' kg' : '';
 }
@@ -186,14 +186,13 @@ export const actions = {
     const p = data.get(currentProgram());
     const st = p.steps[i];
     const m = data.get(st.machineId);
-    const fs = gym.fieldsOf(m);
-    const box = (name, label, v, mode = 'numeric') => `<label class="field"><span>${label}</span><input name="${name}" inputmode="${mode}" value="${v}"></label>`;
+    const fs = gym.measuresOf(m);
+    const box = (name, label, v, mode = 'decimal') => `<label class="field"><span>${esc(label)}</span><input name="${name}" inputmode="${mode}" value="${v}"></label>`;
     openSheet(`${sheetHead(gym.machineName(st.machineId))}
       <form data-form="step-edit" data-i="${i}" class="stack">
-        <div class="edit-cols">${box('sets', 'Sets', st.sets || 3)}
-          ${fs.includes('reps') ? box('reps', 'Reps', st.reps || 10) : ''}
-          ${fs.includes('dist') ? box('dist', 'Metres', st.dist || (gym.logOf(m) === 'cardio' ? 500 : 20)) : ''}
-          ${fs.includes('secs') ? box('secs', 'Time (m:ss, optional)', st.secs ? gym.mmss(st.secs) : '', 'text') : ''}</div>
+        <div class="edit-cols">${box('sets', 'Sets', st.sets || 3, 'numeric')}
+          ${fs.filter((f) => f !== 'weight').map((f) => { const v = gym.stepV(st, f); const i_ = gym.info(f);
+            return box('t-' + f, i_.label + (i_.unit ? ` (${i_.unit})` : '') + (i_.time ? ' (m:ss)' : ''), v ? gym.fmtInput(f, v) : '', i_.time ? 'text' : 'decimal'); }).join('')}</div>
         ${fs.includes('weight') ? `<div class="edit-cols">${gym.pair().map((x) => `<label class="field"><span class="c${gym.slot(x.id)}">${esc(x.name)} · start kg</span><input name="w-${x.id}" inputmode="decimal" value="${st.w && st.w[x.id] != null ? gym.kg(st.w[x.id]) : ''}"></label>`).join('')}</div>
         <p class="note">Start weights are used the first time. After that, each of you starts from your own last weight on the machine.</p>` : ''}
         <button class="btn lime">Save</button></form>`);
@@ -212,9 +211,10 @@ export const forms = {
     const i = Number(f.dataset.i);
     setSteps((st) => {
       st[i].sets = Math.max(1, Math.min(10, Math.round(gym.num(f.sets.value)) || 3));
-      if (f.reps) st[i].reps = Math.max(1, Math.round(gym.num(f.reps.value)) || 10);
-      if (f.dist) st[i].dist = gym.num(f.dist.value) || 0;
-      if (f.secs) st[i].secs = gym.parseTime(f.secs.value) || 0;
+      const t = {};
+      for (const el of f.querySelectorAll('input[name^="t-"]')) { const k = el.name.slice(2); const v = gym.parseV(k, el.value); if (v) t[k] = v; }
+      st[i].t = t;
+      delete st[i].reps; delete st[i].dist; delete st[i].secs;
       for (const x of gym.pair()) {
         if (!f['w-' + x.id]) continue;
         const v = f['w-' + x.id].value.trim();

@@ -248,7 +248,10 @@ document.addEventListener('gymapp:data', redrawSoon);
 document.addEventListener('gymapp:sync', drawSync);
 // One-time fixes run once the data from Drive is on this device.
 document.addEventListener('gymapp:sync', () => {
-  if (data.sync.state === 'synced' && gym.runTrainerFix()) toast('Machines and logged sets updated.');
+  if (data.sync.state === 'synced') {
+    const a = gym.runTrainerFix(), b = gym.runMeasuresFix();
+    if (a || b) toast('Machines and logged sets updated.');
+  }
 });
 window.addEventListener('hashchange', () => { closeSheet(); draw(); });
 

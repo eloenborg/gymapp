@@ -67,14 +67,19 @@ export function openMachine(id) {
     <label class="field"><span>Name</span><input data-item-id="${m.id}" data-item-field="name" value="${esc(m.name)}"></label>
     <label class="field"><span>Category</span><select data-item-id="${m.id}" data-item-field="category">
       ${gym.CATEGORIES.map((c) => `<option ${c === m.category ? 'selected' : ''}>${c}</option>`).join('')}</select></label>
-    <label class="field"><span>Logged as</span><select data-item-id="${m.id}" data-item-field="log">
-      ${Object.entries(gym.LOGS).map(([k, l]) => `<option value="${k}" ${k === gym.logOf(m) ? 'selected' : ''}>${l.label}</option>`).join('')}</select></label>
-    <div class="field"><span>Settings (seat height, leg pad…)</span>
+    <div class="field"><span>Logged each set: what makes it harder or easier</span>
+      <div class="measure-row">${gym.measuresOf(m).map((f, i) => `<span class="mchip${i ? '' : ' main'}">
+        ${i ? `<button data-act="measure-main" data-id="${m.id}" data-f="${esc(f)}" aria-label="Make ${esc(gym.info(f).label)} the main number">${esc(gym.info(f).label)}</button>` : `<b>${esc(gym.info(f).label)}</b><small>main</small>`}
+        ${gym.measuresOf(m).length > 1 ? `<button class="x" data-act="measure-remove" data-id="${m.id}" data-f="${esc(f)}" aria-label="Remove ${esc(gym.info(f).label)}">${icon('x', 14, 2.4)}</button>` : ''}</span>`).join('')}</div>
+      <form class="inline" data-form="measure-add" data-id="${m.id}"><input name="name" list="measure-names" placeholder="Add, e.g. Level or Incline" autocomplete="off" class="setting-input"><button class="btn soft" style="height:46px">Add</button></form>
+      <datalist id="measure-names">${Object.values(gym.MEASURES).filter((x) => !gym.measuresOf(m).some((f) => gym.info(f).label === x.label)).map((x) => `<option value="${x.label}">`).join('')}</datalist>
+      <p class="note">The first is the main number, shown big in a workout and followed in Log. Tap another to make it the main one.</p></div>
+    <div class="field"><span>Settings: fit the machine to your body, same effort (seat height, leg pad…)</span>
       ${(m.settings || []).map((n, i) => `<div class="setting-row"><b>${esc(n)}</b>
         ${gym.pair().map((p) => `<button class="chip c${gym.slot(p.id)}" data-act="setup-dark" data-m="${m.id}" data-p="${p.id}">${esc(p.name)}: ${esc(gym.setupOf(m.id, p.id)[n] || '–')}</button>`).join('')}
         <button class="x" data-act="setting-remove" data-id="${m.id}" data-i="${i}" aria-label="Remove setting ${esc(n)}">${icon('x', 16, 2.2)}</button></div>`).join('') || '<p class="note">None yet.</p>'}
       <form class="inline" data-form="setting-add" data-id="${m.id}"><input name="name" list="setting-names" placeholder="Add a setting, e.g. Seat height" autocomplete="off" class="setting-input"><button class="btn soft" style="height:46px">Add</button></form>
-      <datalist id="setting-names">${['Seat height', 'Back rest', 'Leg pad', 'Chest pad', 'Knee pad', 'Start position', 'Start width', 'Handles', 'Pulley height', 'Bar height', 'Damper', 'Level'].map((n) => `<option value="${n}">`).join('')}</datalist></div>
+      <datalist id="setting-names">${['Seat height', 'Back rest', 'Leg pad', 'Chest pad', 'Knee pad', 'Start position', 'Start width', 'Handles', 'Pulley height', 'Foot plate', 'Grip'].map((n) => `<option value="${n}">`).join('')}</datalist></div>
     <label class="field"><span>How-to link (optional, e.g. a YouTube video)</span><input type="url" data-item-id="${m.id}" data-item-field="howTo" value="${esc(m.howTo || '')}" placeholder="https://…" autocomplete="off"></label>
     <label class="btn soft">${m.photo ? 'Change photo' : 'Add a photo'}<input type="file" accept="image/*" capture="environment" data-photo-for="${m.id}" hidden></label>
     <button class="btn danger" data-act="machine-delete" data-id="${m.id}">Delete machine</button>`);
@@ -184,6 +189,19 @@ export const actions = {
     openMachine(m.id);
     return false;
   },
+  'measure-main'(el) {
+    const m = data.get(el.dataset.id), f = el.dataset.f;
+    data.patch(m.id, { measures: [f, ...gym.measuresOf(m).filter((x) => x !== f)] });
+    openMachine(m.id);
+    return false;
+  },
+  'measure-remove'(el) {
+    const m = data.get(el.dataset.id);
+    const list = gym.measuresOf(m).filter((x) => x !== el.dataset.f);
+    if (list.length) data.patch(m.id, { measures: list });
+    openMachine(m.id);
+    return false;
+  },
   'machine-delete'(el) {
     const id = el.dataset.id;
     const n = gym.sets().filter((s) => s.machineId === id).length;
@@ -197,6 +215,19 @@ export const actions = {
 };
 
 export const forms = {
+  'measure-add'(f) {
+    const m = data.get(f.dataset.id);
+    const name = f.name.value.trim();
+    if (name) {
+      const known = Object.entries(gym.MEASURES).find(([, x]) => x.label.toLowerCase() === name.toLowerCase() || x.unit.toLowerCase() === name.toLowerCase());
+      const key = known ? known[0] : gym.customKey(name);
+      const patch = {};
+      if (!known && key !== 'c-') patch.custom = { ...(m.custom || {}), [key]: name };
+      if (key !== 'c-' && !gym.measuresOf(m).includes(key)) patch.measures = [...gym.measuresOf(m), key];
+      if (Object.keys(patch).length) data.patch(m.id, patch);
+    }
+    openMachine(m.id);
+  },
   'setting-add'(f) {
     const m = data.get(f.dataset.id);
     const name = f.name.value.trim();

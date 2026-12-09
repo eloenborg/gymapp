@@ -361,7 +361,7 @@ export function addCatalog(list) {
   let added = 0;
   for (const c of list) {
     const id = catalogItemId(c.id);
-    if (data.get(id)) continue;
+    if (data.known(id)) continue;   // there already, or deleted on purpose
     data.put({
       id, kind: 'machine', catalogId: c.id, code: /^\d/.test(c.id) ? c.id : '', name: c.name, category: c.category,
       brand: c.brand || '', note: c.note || '', howTo: c.howTo || '', credit: c.credit || '', photoFile: c.photoFile || '', photo: '',
@@ -462,5 +462,45 @@ export function runMeasuresFix() {
     if (Object.keys(patch).length) data.patch(m.id, patch);
   }
   data.put({ id: FIX_MEASURES, kind: 'fix', at: Date.now() });
+  return true;
+}
+
+// 9 Dec 2026, agreed with Ebbe: the machines he photographed are matched to
+// the maker's model, with its page as the how-to link and a photo file name,
+// so the official pictures can be added in Settings > Add photos.
+// Abduction and Adduction were named the wrong way round: the names (and
+// with them the start-width settings' meaning) are swapped, so each one's
+// logged numbers sit under the right name. Both show the same picture: it is
+// one machine at the gym (gym80 5011). The catalogue's separate Abduction and
+// Adduction machines (3028, 3029), which the gym does not have, are removed
+// if nothing was logged on them.
+export const FIX_OFFICIAL = 'fix-2026-12-official-models';
+
+export function runOfficialFix() {
+  if (data.get(FIX_OFFICIAL)) return false;
+  if (!machines().length) return false;
+  const byName = (n) => machines().find((m) => m.name.trim().toLowerCase() === n.toLowerCase());
+  const g80 = (code) => `https://gym80.de/en/product/${code}/`;
+  const ab = byName('Hip Abduction (legs outward)'), ad = byName('Hip Adduction (legs inward)');
+  if (ab && ad) {
+    data.patch(ab.id, { name: ad.name, category: ad.category });
+    data.patch(ad.id, { name: ab.name, category: ab.category });
+  }
+  const combo = { brand: 'gym80 Innovation', code: '5011', howTo: g80('5011'), photoFile: 'g80_5011.jpg', note: 'One machine at the gym (5011 Abduction and Adduction Combo): turn the pads for in or out.' };
+  const models = [
+    ['Glute Drive', { brand: 'Nautilus', code: 'NP-L1131', howTo: 'https://www.corehandf.com/products/nautilus-plate-loaded-glute-drive', photoFile: 'nautilus_glute_drive.jpg' }],
+    ['Hip Abduction (legs outward)', combo],
+    ['Hip Adduction (legs inward)', combo],
+    ['Plate-Loaded Lat Pulldown', { brand: 'gym80 Pure Kraft', code: '4311', howTo: g80('4311'), photoFile: 'g80_4311.jpg' }],
+    ['Plate-Loaded Chest Press', { brand: 'gym80 Pure Kraft', code: '4328', howTo: g80('4328'), photoFile: 'g80_4328.jpg' }],
+    ['Kneeling Cable Pulldown', { brand: 'gym80', code: '4170', howTo: g80('4170'), photoFile: 'g80_4170.jpg', note: 'Cable tower; the model (8-station tower 4170) is a best guess.' }],
+  ];
+  for (const [name, patch] of models) { const m = byName(name); if (m) data.patch(m.id, patch); }
+  for (const cid of ['3028', '3029']) {
+    const id = catalogItemId(cid);
+    const used = sets().some((x) => x.machineId === id) || programs().some((p) => (p.steps || []).some((s) => s.machineId === id));
+    if (data.get(id) && !used) data.remove(id);
+  }
+  data.put({ id: FIX_OFFICIAL, kind: 'fix', at: Date.now() });
   return true;
 }

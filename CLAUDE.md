@@ -58,7 +58,7 @@ Read this at the start of every session.
 | `js/machines.js` | Machine archive, the machine sheet, adding a machine, the machine picker. |
 | `js/ui.js` | Helpers: icons, sheet, toast, photos (resize, show). |
 | `js/data.js` | Data, the device copy, photos, and syncing through the gateway. |
-| `data/catalog.json` | The 58 machines to seed with (no photos). |
+| `data/catalog.json` | The 56 machines to seed with (no photos). |
 | `js/update.js`, `sw.js`, `js/version.js` | Offline support, the version, and Force update. |
 | `js/config.js` | Repo name, owner, time zone. |
 | `gateway/` | The Drive-only gateway. Ebbe pastes it into Apps Script. |

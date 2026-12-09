@@ -402,5 +402,22 @@ await check('gym: the one-time fix after the trainer sessions renames machines a
   must(!gym.runTrainerFix(), 'runs only once');
 });
 
+await check('gym: the official-models fix swaps Abduction/Adduction names, links the models, and drops unused 3028/3029', async () => {
+  const { a } = await freshModel();
+  must(gym.machines().length === catalog.length && !data.get(gym.catalogItemId('3028')), 'catalogue has no 3028');
+  const old = data.put({ id: gym.catalogItemId('3029'), kind: 'machine', name: 'Adduction Machine', category: 'Legs' });
+  const ab = data.put({ id: gym.uid(), kind: 'machine', name: 'Hip Abduction (legs outward)', category: 'Glutes', settings: ['Start width'] });
+  const ad = data.put({ id: gym.uid(), kind: 'machine', name: 'Hip Adduction (legs inward)', category: 'Legs', settings: ['Start width'] });
+  const glute = data.put({ id: gym.uid(), kind: 'machine', name: 'Glute Drive', category: 'Glutes' });
+  const s = gym.startLive();
+  gym.saveSet(s.id, ab.id, a.id, 1, 125, 10);
+  must(gym.runOfficialFix(), 'should run');
+  must(data.get(ab.id).name === 'Hip Adduction (legs inward)' && data.get(ad.id).name === 'Hip Abduction (legs outward)', 'names swapped');
+  must(data.get(ab.id).photoFile === 'g80_5011.jpg' && data.get(ad.id).photoFile === 'g80_5011.jpg', 'one picture for both');
+  must(data.get(glute.id).brand === 'Nautilus' && data.get(glute.id).photoFile === 'nautilus_glute_drive.jpg', 'glute drive');
+  must(!data.get(old.id) && gym.addCatalog(catalog) === 0 && !data.get(old.id), 'deleted and not seeded again');
+  must(!gym.runOfficialFix(), 'runs only once');
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

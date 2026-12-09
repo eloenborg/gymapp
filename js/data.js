@@ -80,6 +80,9 @@ export function patch(id, fields) {
   return put({ ...cur, ...fields });
 }
 
+// True when this device has the item, even as a deleted one.
+export const known = (id) => items.has(id);
+
 export function remove(id) {
   const cur = items.get(id);
   if (!cur || cur.deleted) return;

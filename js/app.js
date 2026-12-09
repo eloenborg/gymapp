@@ -39,7 +39,7 @@ function settingsScreen() {
 
     <h3>Machines</h3>
     <p class="note">${ms.length} machines, ${withPhoto} with a photo. Photos are kept in the "Machine photos" folder on your Google Drive, never in the public code.</p>
-    <button class="btn soft" data-act="add-catalog">Add the Gym80 catalogue (58 machines)</button>
+    <button class="btn soft" data-act="add-catalog">Add the Gym80 catalogue</button>
     <label class="btn soft">Add photos (pick the machine photo files)<input type="file" id="photo-files" accept="image/*" multiple hidden></label>
     <p class="status" id="photo-status"></p>
 
@@ -62,21 +62,26 @@ async function loadCatalog() {
   return (await res.json()).machines;
 }
 
-// Each picked file is matched on its name to a catalogue machine
-// (g80_3016.jpg -> Seated Chest Press), scaled, and saved to Drive.
+// Each picked file is matched on its name to the machines with that photo
+// file (g80_3016.jpg -> Seated Chest Press), scaled, and saved to Drive once.
+// One file can serve several machines (one machine at the gym, two in the app).
 async function importPhotos(files) {
   const status = () => $('#photo-status');
   const say = (t) => { const s = status(); if (s) s.textContent = t; };
   if (!gym.machines().some((m) => m.photoFile)) gym.addCatalog(await loadCatalog());
-  const byFile = new Map(gym.machines().filter((m) => m.photoFile).map((m) => [m.photoFile.toLowerCase(), m]));
-  const todo = files.map((f) => ({ f, m: byFile.get(f.name.toLowerCase()) })).filter((x) => x.m);
+  const byFile = new Map();
+  for (const m of gym.machines().filter((x) => x.photoFile)) {
+    const k = m.photoFile.toLowerCase();
+    byFile.set(k, [...(byFile.get(k) || []), m]);
+  }
+  const todo = files.map((f) => ({ f, ms: byFile.get(f.name.toLowerCase()) })).filter((x) => x.ms);
   const unknown = files.length - todo.length;
   let done = 0, failed = 0;
-  for (const { f, m } of todo) {
-    say(`Saving photo ${done + failed + 1} of ${todo.length}: ${m.name}…`);
+  for (const { f, ms } of todo) {
+    say(`Saving photo ${done + failed + 1} of ${todo.length}: ${ms.map((m) => m.name).join(' + ')}…`);
     try {
       const ref = await data.savePhoto(await readPhoto(f, 1000));
-      data.patch(m.id, { photo: ref });
+      for (const m of ms) data.patch(m.id, { photo: ref });
       done++;
     } catch (e) {
       failed++;
@@ -249,8 +254,8 @@ document.addEventListener('gymapp:sync', drawSync);
 // One-time fixes run once the data from Drive is on this device.
 document.addEventListener('gymapp:sync', () => {
   if (data.sync.state === 'synced') {
-    const a = gym.runTrainerFix(), b = gym.runMeasuresFix();
-    if (a || b) toast('Machines and logged sets updated.');
+    const a = gym.runTrainerFix(), b = gym.runMeasuresFix(), c = gym.runOfficialFix();
+    if (a || b || c) toast('Machines and logged sets updated.');
   }
 });
 window.addEventListener('hashchange', () => { closeSheet(); draw(); });

@@ -25,7 +25,7 @@ The design came from a separate Claude conversation. The design files are kept i
 
 ## Machine photos are private
 
-The Gym80 photos belong to Gym80 and must not be published, and this repo and the live app are public. So **no photos are in this repo**. `data/catalog.json` lists the 58 machines (names, categories, how-to links and photo file names), and the photos go to the "Machine photos" folder on your Google Drive:
+The Gym80 photos belong to Gym80 and must not be published, and this repo and the live app are public. So **no photos are in this repo**. `data/catalog.json` lists the 56 machines (names, categories, how-to links and photo file names), and the photos go to the "Machine photos" folder on your Google Drive:
 
 1. In the app: **Settings → Add the Gym80 catalogue**.
 2. **Settings → Add photos**, and pick all the photo files (`g80_3016.jpg` and so on, plus the cardio and functional ones). Each file is matched to its machine by name.

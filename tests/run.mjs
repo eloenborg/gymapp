@@ -425,7 +425,7 @@ await check('gym: the equipment fix gives the cardio and functional machines the
   const cross = data.put({ id: gym.uid(), kind: 'machine', name: 'Cross Trainer', category: 'Cardio' });
   must(gym.runEquipmentFix(), 'should run');
   const ski = data.get(gym.catalogItemId('SKI'));
-  must(ski.brand === 'Concept2' && ski.photoFile === 'concept2_skierg.jpg' && !ski.credit, 'ski');
+  must(ski.brand === 'Concept2' && ski.photoFile === 'concept2_skierg_stand.jpg' && !ski.credit, 'ski');
   must(data.get(farmer.id).photoFile === 'crossmaxx_kettlebell.jpg' && data.get(cross.id).brand === 'Star Trac', 'farmer and cross trainer');
   must(catalog.find((c) => c.id === 'ROW').photoFile === gym.EQUIPMENT.ROW.photoFile, 'catalogue matches');
   must(!gym.runEquipmentFix(), 'runs only once');

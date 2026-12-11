@@ -373,28 +373,29 @@
    "id": "ROW",
    "name": "Rowing Machine",
    "category": "Cardio",
-   "note": "Cardio",
-   "photoFile": "rowing.jpg",
-   "howTo": "https://www.youtube.com/results?search_query=rowing+machine+technique",
+   "note": "HIIT Rower",
+   "photoFile": "stairmaster_hiit_rower.jpg",
+   "howTo": "https://www.corehandf.com/products/throwdown-hiit-rower",
    "measures": [
     "dist",
     "secs",
     "damper"
-   ]
+   ],
+   "brand": "StairMaster"
   },
   {
    "id": "SKI",
    "name": "Ski Machine",
    "category": "Cardio",
-   "note": "Cardio",
-   "photoFile": "ski.jpg",
-   "howTo": "https://www.youtube.com/results?search_query=ski+erg+technique",
-   "credit": "Photo: Kiet Le, CC BY 2.0 (Wikimedia Commons)",
+   "note": "SkiErg",
+   "photoFile": "concept2_skierg.jpg",
+   "howTo": "https://www.concept2.com/ergs/skierg",
    "measures": [
     "dist",
     "secs",
     "damper"
-   ]
+   ],
+   "brand": "Concept2"
   },
   {
    "id": "AIRBIKE",
@@ -412,9 +413,10 @@
    "id": "SLAM",
    "name": "Slam Ball",
    "category": "Functional",
-   "note": "Gym80 9240",
-   "photoFile": "slam_ball.jpg",
-   "howTo": "https://gym80.de/en/product/80/"
+   "note": "LMX slam balls",
+   "photoFile": "lmx_slam_ball.jpg",
+   "howTo": "https://www.lifemaxx.com/en/lmx1242-lmxr-enduro-slam-ball-6-20kg.html",
+   "brand": "LMX."
   },
   {
    "id": "OVERSH",
@@ -428,16 +430,17 @@
    "id": "WALL",
    "name": "Wall Ball",
    "category": "Functional",
-   "note": "Gym80 9226",
-   "photoFile": "wall_ball.jpg",
-   "howTo": "https://gym80.de/en/product/80/"
+   "note": "Crossmaxx wall ball, 6 kg",
+   "photoFile": "crossmaxx_wall_ball.jpg",
+   "howTo": "https://www.lifemaxx.com/en/lmx1244-crossmaxxr-pro-wall-ball-2-12kg.html",
+   "brand": "Crossmaxx"
   },
   {
    "id": "SLEDPUSH",
    "name": "Sled Push",
    "category": "Functional",
    "note": "Functional",
-   "photoFile": "sled_push.jpg",
+   "photoFile": "power_sled_push.jpg",
    "howTo": "https://www.youtube.com/results?search_query=sled+push+technique",
    "measures": [
     "weight",
@@ -449,7 +452,7 @@
    "name": "Sled Pull With Rope",
    "category": "Functional",
    "note": "Functional",
-   "photoFile": "sled_pull.jpg",
+   "photoFile": "power_sled_pull.jpg",
    "howTo": "https://www.youtube.com/results?search_query=sled+rope+pull+technique",
    "measures": [
     "weight",

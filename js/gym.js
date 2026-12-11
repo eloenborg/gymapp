@@ -504,3 +504,29 @@ export function runOfficialFix() {
   data.put({ id: FIX_OFFICIAL, kind: 'fix', at: Date.now() });
   return true;
 }
+
+// 11 Dec 2026, from Ebbe: the gym's cardio and functional equipment by
+// maker, with official pictures to add in Settings > Add photos. The file
+// names are new, so old downloads with the catalogue's names don't clash.
+export const FIX_EQUIPMENT = 'fix-2026-12-equipment-photos';
+const LIFEMAXX = 'https://www.lifemaxx.com/en/';
+export const EQUIPMENT = {
+  ROW: { brand: 'StairMaster', note: 'HIIT Rower', howTo: 'https://www.corehandf.com/products/throwdown-hiit-rower', photoFile: 'stairmaster_hiit_rower.jpg', credit: '' },
+  SKI: { brand: 'Concept2', note: 'SkiErg', howTo: 'https://www.concept2.com/ergs/skierg', photoFile: 'concept2_skierg.jpg', credit: '' },
+  SLAM: { brand: 'LMX.', note: 'LMX slam balls', howTo: LIFEMAXX + 'lmx1242-lmxr-enduro-slam-ball-6-20kg.html', photoFile: 'lmx_slam_ball.jpg' },
+  WALL: { brand: 'Crossmaxx', note: 'Crossmaxx wall ball, 6 kg', howTo: LIFEMAXX + 'lmx1244-crossmaxxr-pro-wall-ball-2-12kg.html', photoFile: 'crossmaxx_wall_ball.jpg' },
+  SLEDPUSH: { photoFile: 'power_sled_push.jpg' },
+  SLEDPULL: { photoFile: 'power_sled_pull.jpg' },
+};
+
+export function runEquipmentFix() {
+  if (data.get(FIX_EQUIPMENT)) return false;
+  if (!machines().length) return false;
+  for (const [cid, patch] of Object.entries(EQUIPMENT)) if (data.get(catalogItemId(cid))) data.patch(catalogItemId(cid), patch);
+  const byName = (n) => machines().find((m) => m.name.trim().toLowerCase() === n.toLowerCase());
+  const farmer = byName('Farmer Carry'), cross = byName('Cross Trainer');
+  if (farmer) data.patch(farmer.id, { brand: 'Crossmaxx', note: 'Crossmaxx kettlebells', howTo: LIFEMAXX + 'lmx93-crossmaxxr-powdercoated-kettlebell-4-40kg.html', photoFile: 'crossmaxx_kettlebell.jpg' });
+  if (cross) data.patch(cross.id, { brand: 'Star Trac', code: '8RDE', note: '8 Series Rear Drive Elliptical', howTo: 'https://www.corehandf.com/products/star-trac-8rde', photoFile: 'startrac_8rde.jpg' });
+  data.put({ id: FIX_EQUIPMENT, kind: 'fix', at: Date.now() });
+  return true;
+}

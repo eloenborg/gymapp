@@ -419,5 +419,17 @@ await check('gym: the official-models fix swaps Abduction/Adduction names, links
   must(!gym.runOfficialFix(), 'runs only once');
 });
 
+await check('gym: the equipment fix gives the cardio and functional machines their maker and new photo names', async () => {
+  await freshModel();
+  const farmer = data.put({ id: gym.uid(), kind: 'machine', name: 'Farmer Carry', category: 'Functional' });
+  const cross = data.put({ id: gym.uid(), kind: 'machine', name: 'Cross Trainer', category: 'Cardio' });
+  must(gym.runEquipmentFix(), 'should run');
+  const ski = data.get(gym.catalogItemId('SKI'));
+  must(ski.brand === 'Concept2' && ski.photoFile === 'concept2_skierg.jpg' && !ski.credit, 'ski');
+  must(data.get(farmer.id).photoFile === 'crossmaxx_kettlebell.jpg' && data.get(cross.id).brand === 'Star Trac', 'farmer and cross trainer');
+  must(catalog.find((c) => c.id === 'ROW').photoFile === gym.EQUIPMENT.ROW.photoFile, 'catalogue matches');
+  must(!gym.runEquipmentFix(), 'runs only once');
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

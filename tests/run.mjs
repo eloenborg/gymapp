@@ -431,5 +431,17 @@ await check('gym: the equipment fix gives the cardio and functional machines the
   must(!gym.runEquipmentFix(), 'runs only once');
 });
 
+await check('gym: the TRX fix gives every TRX exercise the same picture, and the SkiErg its stand picture', async () => {
+  await freshModel();
+  const row = data.put({ id: gym.uid(), kind: 'machine', name: 'TRX Row Pull', category: 'Back' });
+  const mc = data.put({ id: gym.uid(), kind: 'machine', name: 'TRX Mountain Climber/Crunch', category: 'Core' });
+  const other = data.put({ id: gym.uid(), kind: 'machine', name: 'Strax bench', category: 'Chest' });
+  must(gym.runTrxFix(), 'should run');
+  must(data.get(row.id).photoFile === 'trx_suspension_trainer.jpg' && data.get(mc.id).photoFile === 'trx_suspension_trainer.jpg', 'both TRX');
+  must(!data.get(other.id).photoFile, 'only names starting with TRX');
+  must(data.get(gym.catalogItemId('SKI')).photoFile === 'concept2_skierg_stand.jpg', 'ski');
+  must(!gym.runTrxFix(), 'runs only once');
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

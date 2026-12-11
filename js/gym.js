@@ -512,7 +512,7 @@ export const FIX_EQUIPMENT = 'fix-2026-12-equipment-photos';
 const LIFEMAXX = 'https://www.lifemaxx.com/en/';
 export const EQUIPMENT = {
   ROW: { brand: 'StairMaster', note: 'HIIT Rower', howTo: 'https://www.corehandf.com/products/throwdown-hiit-rower', photoFile: 'stairmaster_hiit_rower.jpg', credit: '' },
-  SKI: { brand: 'Concept2', note: 'SkiErg', howTo: 'https://www.concept2.com/ergs/skierg', photoFile: 'concept2_skierg.jpg', credit: '' },
+  SKI: { brand: 'Concept2', note: 'SkiErg', howTo: 'https://www.concept2.com/ergs/skierg', photoFile: 'concept2_skierg_stand.jpg', credit: '' },
   SLAM: { brand: 'LMX.', note: 'LMX slam balls', howTo: LIFEMAXX + 'lmx1242-lmxr-enduro-slam-ball-6-20kg.html', photoFile: 'lmx_slam_ball.jpg' },
   WALL: { brand: 'Crossmaxx', note: 'Crossmaxx wall ball, 6 kg', howTo: LIFEMAXX + 'lmx1244-crossmaxxr-pro-wall-ball-2-12kg.html', photoFile: 'crossmaxx_wall_ball.jpg' },
   SLEDPUSH: { photoFile: 'power_sled_push.jpg' },
@@ -528,5 +528,21 @@ export function runEquipmentFix() {
   if (farmer) data.patch(farmer.id, { brand: 'Crossmaxx', note: 'Crossmaxx kettlebells', howTo: LIFEMAXX + 'lmx93-crossmaxxr-powdercoated-kettlebell-4-40kg.html', photoFile: 'crossmaxx_kettlebell.jpg' });
   if (cross) data.patch(cross.id, { brand: 'Star Trac', code: '8RDE', note: '8 Series Rear Drive Elliptical', howTo: 'https://www.corehandf.com/products/star-trac-8rde', photoFile: 'startrac_8rde.jpg' });
   data.put({ id: FIX_EQUIPMENT, kind: 'fix', at: Date.now() });
+  return true;
+}
+
+// 11 Dec 2026, from Ebbe: the TRX exercises show the black and yellow TRX
+// straps (one picture for all of them), and the SkiErg picture shows the
+// whole machine on its floor stand.
+export const FIX_TRX = 'fix-2026-12-trx-ski-photos';
+
+export function runTrxFix() {
+  if (data.get(FIX_TRX)) return false;
+  if (!machines().length) return false;
+  for (const m of machines().filter((x) => /^trx\b/i.test(x.name.trim()))) {
+    data.patch(m.id, { brand: 'TRX', note: m.note || 'TRX Suspension Trainer', howTo: m.howTo || 'https://www.trxtraining.com/products/pro', photoFile: 'trx_suspension_trainer.jpg' });
+  }
+  if (data.get(catalogItemId('SKI'))) data.patch(catalogItemId('SKI'), { photoFile: 'concept2_skierg_stand.jpg' });
+  data.put({ id: FIX_TRX, kind: 'fix', at: Date.now() });
   return true;
 }
